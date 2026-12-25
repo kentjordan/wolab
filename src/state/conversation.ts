@@ -63,6 +63,12 @@ export type Phase = "idle" | "starting" | "working";
 
 export type ConversationStatus = "running" | "needs-input" | "interrupted" | "error" | "done";
 
+/** A message sent while Claude is working. Claude takes it up with its next step. */
+export interface QueuedMessage {
+  id: string;
+  text: string;
+  contextLabel?: string;
+}
 /** Work Claude left running after answering (a dev server, a long job, an agent). */
 export interface BackgroundTask {
   id: string;
@@ -80,6 +86,7 @@ export interface ConversationState {
   turnStartedAt: number;
   awaitingSince: number;
   items: ChatItem[];
+  queue: QueuedMessage[];
   todos: Todo[];
   tasks: BackgroundTask[];
   model: string;
@@ -108,6 +115,7 @@ export function emptyState(settings: ConversationSettings): ConversationState {
     turnStartedAt: 0,
     awaitingSince: 0,
     items: [],
+    queue: [],
     todos: [],
     tasks: [],
     ...settings,
@@ -256,6 +264,11 @@ function reviveItems(items: ChatItem[]): ChatItem[] {
   });
 }
 
+/** What was queued, in front of what is being typed. */
+function backToDraft(queue: QueuedMessage[], { draft }: Pick<ConversationState, "draft">) {
+  return { draft: [...queue.map((m) => m.text), draft].filter((text) => text.trim()).join("\n\n") };
+}
+
 let noticeCounter = 0;
 let requestCounter = 0;
 
@@ -300,6 +313,8 @@ export class Conversation {
   private lastEventAt = Date.now();
   /** Bumped when a turn begins or ends, so late results of an older one are ignored. */
   private turn = 0;
+  /** The messages on their way to Claude Code, which gets them in the order they were sent. */
+  private outbox: Promise<unknown> = Promise.resolve();
   /** The bridge already explained why it is about to exit. */
   private failureShown = false;
   /** Starting ahead of a message failed. Only a message tries again. */
@@ -360,6 +375,10 @@ export class Conversation {
     return conversationStatus(this.items, { phase: this.state.phase, awaiting: this.state.awaitingPermission });
   }
 
+  /** What was written but did not reach Claude yet. */
+  get unsent(): Pick<ConversationState, "draft"> {
+    return backToDraft(this.state.queue, this.state);
+  }
   get requests(): PermissionItem[] {
     return this.items.filter((it): it is PermissionItem => it.kind === "permission" && it.status === "pending");
   }
@@ -535,7 +554,7 @@ export class Conversation {
     this.cancelRequests();
     this.finishStreaming("error");
     const ending = this.endProcess();
-    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null });
+    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent });
     await ending;
   }
 
@@ -572,10 +591,16 @@ export class Conversation {
     });
   }
 
+  /** Send a message. While Claude is working it is queued. */
   async send(text: string, context: { block: string; label: string } | null) {
-    if (this.state.phase !== "idle") return;
+    const message: QueuedMessage = { id: crypto.randomUUID(), text, contextLabel: context?.label || undefined };
+    const post = (procId: string) => ipc.claudeSend(procId, { type: "user", id: message.id, context: context?.block, text });
+    if (this.state.phase !== "idle") {
+      this.patch({ queue: [...this.state.queue, message] });
+      return this.enqueue(message, post);
+    }
     const turn = ++this.turn;
-    this.upsert({ kind: "user", id: `user-${Date.now()}`, text, contextLabel: context?.label || undefined });
+    this.upsert({ kind: "user", ...message });
     this.lastEventAt = this.at = Date.now();
     this.patch({
       phase: "starting",
@@ -585,16 +610,60 @@ export class Conversation {
       trouble: null,
     });
     try {
-      const procId = await this.runningProcess();
-      if (turn !== this.turn) return;
-      this.patch({ phase: "working", activity: "Thinking…" });
-      await ipc.claudeSend(procId, { type: "user", context: context?.block, text });
+      const sent = this.runningProcess().then((procId) => {
+        if (turn !== this.turn) return;
+        this.patch({ phase: "working", activity: "Thinking…" });
+        return post(procId);
+      });
+      this.outbox = sent.catch(() => undefined);
+      await sent;
     } catch (err) {
       if (turn !== this.turn) return; // stopped, or the exit was reported already
       const tail = this.state.stderr.slice(-6).join("\n");
       this.notice("error", `${errorMessage(err)}${tail ? `\n${tail}` : ""}`);
       this.endTurn();
     }
+  }
+
+  /** Pass a queued message on to Claude Code, which keeps it until Claude takes it up. */
+  private async enqueue(message: QueuedMessage, post: (procId: string) => Promise<void>) {
+    const waiting = () => this.state.queue.some((m) => m.id === message.id);
+    const sent = this.outbox.then(async () => {
+      const { procId } = this.state;
+      if (procId && waiting()) await post(procId);
+    });
+    this.outbox = sent.catch(() => undefined);
+    try {
+      await sent;
+    } catch (err) {
+      if (!waiting()) return;
+      this.dequeue([message], true);
+      this.notice("error", errorMessage(err));
+    }
+  }
+
+  private dequeue(messages: QueuedMessage[], toDraft: boolean) {
+    this.patch({ queue: this.state.queue.filter((m) => !messages.includes(m)), ...(toDraft ? backToDraft(messages, this.state) : {}) });
+  }
+
+  /** Take queued messages back, unless Claude is just taking them up: into the prompt, or away for good. */
+  async withdraw(messages: QueuedMessage[], toDraft: boolean) {
+    await this.outbox;
+    for (const message of messages) {
+      const { procId, queue } = this.state;
+      if (!queue.includes(message)) continue;
+      if (procId && !(await this.control(procId, { type: "withdraw", id: message.id }, 5000).catch(() => false))) continue;
+      this.dequeue([message], toDraft);
+    }
+  }
+
+  /** Claude takes up a queued message: it is part of the conversation from here on. */
+  private takeUp(id: string) {
+    const message = this.state.queue.find((m) => m.id === id);
+    if (!message) return;
+    this.upsert({ kind: "user", ...message });
+    this.patch({ items: this.items, queue: this.state.queue.filter((m) => m !== message) });
+    this.continueTurn();
   }
 
   /** Send the last message again, in place of the attempt that failed. */
@@ -607,7 +676,8 @@ export class Conversation {
     await this.send(last.text, context);
   }
 
-  async interrupt() {
+  /** Stop the turn. Queued messages go back into the prompt, or Claude goes on with them right away. */
+  async interrupt(goOnWithQueue = false) {
     const { procId, phase, tasks } = this.state;
     if (phase === "idle") {
       if (!tasks.length) return;
@@ -628,6 +698,7 @@ export class Conversation {
     this.patch({ activity: "Stopping…", awaitingPermission: false, awaitingSince: 0 });
     this.cancelRequests();
     try {
+      if (!goOnWithQueue) await this.withdraw([...this.state.queue].reverse(), true);
       await this.control(procId, { type: "interrupt" }, 8000);
       // The turn's result follows; don't wait for it forever.
       window.setTimeout(() => void giveUp(), 10_000);
@@ -726,10 +797,18 @@ export class Conversation {
     this.at = Date.now();
     this.currentMessageId = null;
     this.cancelRequests();
-    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, ...patch });
+    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent, ...patch });
     this.host.settled(this, "turn");
   }
 
+  /** The turn is over, and Claude Code goes on with what is queued. */
+  private nextTurn(patch: Partial<ConversationState>) {
+    this.turn++;
+    this.at = Date.now();
+    this.currentMessageId = null;
+    this.cancelRequests();
+    this.patch({ phase: "working", activity: "Thinking…", awaitingPermission: false, turnStartedAt: Date.now(), awaitingSince: 0, stalled: false, trouble: null, ...patch });
+  }
   private cancelRequests() {
     if (!this.requests.length) return;
     this.setItems(this.items.map((it) => (it.kind === "permission" && it.status === "pending" ? { ...it, status: "cancelled" } : it)));
@@ -819,6 +898,9 @@ export class Conversation {
         this.settleReady();
         this.patch({ sdkVersion: msg.sdk_version ?? null });
         this.host.modelsKnown(Array.isArray(msg.models) ? msg.models : []);
+        break;
+      case "command_lifecycle":
+        if (msg.state === "started") this.takeUp(msg.command_uuid);
         break;
       case "permission_request":
         this.handlePermissionRequest(msg);
@@ -1051,10 +1133,9 @@ export class Conversation {
     if (!ok && msg.subtype !== "error_during_execution" && Array.isArray(msg.errors) && msg.errors.length) {
       this.notice("error", msg.errors.join("\n"));
     }
-    this.endTurn({
-      costUsd: this.state.costUsd + (msg.total_cost_usd ?? 0),
-      sessionId: msg.session_id ?? this.state.sessionId,
-    });
+    const patch = { costUsd: this.state.costUsd + (msg.total_cost_usd ?? 0), sessionId: msg.session_id ?? this.state.sessionId };
+    if (this.state.queue.length) this.nextTurn(patch);
+    else this.endTurn(patch);
   }
 
   private handlePermissionRequest(msg: Record<string, any>) {

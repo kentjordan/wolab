@@ -9,14 +9,17 @@ import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
   claudeStore,
+  editQueued,
   exportTranscript,
   interrupt,
   listHistory,
   newChat,
   openConversation,
   openSignIn,
+  removeQueued,
   restartSession,
-  sendMessage,
+  sendDraft,
+  sendQueuedNow,
   setDraft,
   setEffort,
   setIncludeContext,
@@ -51,6 +54,7 @@ import {
   Wand2,
   X,
 } from "../icons";
+import { focusComposer } from "./focus";
 
 export const MODES: { id: PermissionMode; label: string; hint: string; Icon: typeof Hand }[] = [
   { id: "default", label: "Manual", hint: "Asks before edits and most commands", Icon: Hand },
@@ -81,6 +85,7 @@ function insertAtCursor(el: HTMLTextAreaElement | null, text: string) {
 
 export function Composer() {
   const draft = useStore(claudeStore, (s) => s.draft);
+  const queued = useStore(claudeStore, (s) => s.queue.length > 0);
   const phase = useStore(claudeStore, (s) => s.phase);
   const mode = useStore(claudeStore, (s) => s.permissionMode);
   const model = useStore(claudeStore, (s) => modelName(s.models, s.model, s.activeModel));
@@ -91,6 +96,7 @@ export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const busy = phase !== "idle";
+  const canSend = !!draft.trim();
   const close = () => {
     setMenu(null);
     ref.current?.focus();
@@ -118,9 +124,6 @@ export function Composer() {
     };
   }, [menu]);
 
-  const submit = () => {
-    if (!busy && draft.trim()) void sendMessage(draft);
-  };
 
   const cycleMode = () => {
     const i = CYCLE.findIndex((m) => m.id === mode);
@@ -137,6 +140,7 @@ export function Composer() {
       {menu === "mode" && <ModeMenu close={close} />}
       {menu === "model" && <ModelMenu />}
       <div className="cc-composer">
+        {queued && <Queue />}
         {includeContext && active && (
           <div className="cc-context">
             <span className="cc-context-chip" title="The active file, selection and open tabs are shared with Claude">
@@ -151,12 +155,12 @@ export function Composer() {
           ref={ref}
           value={draft}
           rows={1}
-          placeholder={busy ? "Claude is working… (Esc to stop)" : "Ask Claude"}
+          placeholder={busy ? "Add a message for Claude…" : "Ask Claude"}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              void sendDraft();
             } else if (e.key === "Tab" && e.shiftKey) {
               e.preventDefault();
               cycleMode();
@@ -165,6 +169,9 @@ export function Composer() {
             } else if (e.key === "/" && !draft) {
               e.preventDefault();
               setMenu("commands");
+            } else if (e.key === "ArrowUp" && !draft && queued) {
+              e.preventDefault();
+              void editQueued(claudeStore.get().queue.slice(-1)[0]);
             } else if (e.key === "@" && (!draft || /\s$/.test(draft))) {
               e.preventDefault();
               setMenu("mention");
@@ -192,12 +199,13 @@ export function Composer() {
           <button className={`cc-mode mode-${mode}${menu === "mode" ? " on" : ""}`} title={`${modeInfo.hint} (Shift+Tab to switch)`} onClick={() => setMenu(menu === "mode" ? null : "mode")}>
             <modeInfo.Icon size={13} /> {modeInfo.label}
           </button>
-          {busy ? (
-            <button className="cc-send stop" onClick={() => void interrupt()} title="Stop (Esc)">
+          {busy && (
+            <button className="cc-send stop" onClick={() => void interrupt()} title="Interrupt (Esc)" aria-label="Interrupt Claude">
               <Square size={11} />
             </button>
-          ) : (
-            <button className="cc-send" onClick={submit} disabled={!draft.trim()} title="Send (Enter)">
+          )}
+          {(!busy || canSend) && (
+            <button className="cc-send" onClick={() => void sendDraft()} disabled={!canSend} title={busy ? "Queue (Enter)" : "Send (Enter)"} aria-label={busy ? "Queue the message" : "Send"}>
               <ArrowUp size={15} />
             </button>
           )}
@@ -207,6 +215,30 @@ export function Composer() {
   );
 }
 
+/** Messages sent while Claude is working, until it takes them up. */
+function Queue() {
+  const queue = useStore(claudeStore, (s) => s.queue);
+  return (
+    <div className="cc-queue">
+      <div className="cc-queue-head">
+        <span>Queued for Claude's next step</span>
+        <button className="link-btn" onClick={() => void sendQueuedNow()} title="Interrupt Claude and send this now">
+          Send now
+        </button>
+      </div>
+      {queue.map((m) => (
+        <div key={m.id} className="cc-queued">
+          <button className="cc-queued-text" title="Edit" onClick={() => void editQueued(m).then(focusComposer)}>
+            {m.text}
+          </button>
+          <button className="cc-chip-remove" onClick={() => void removeQueued(m)} aria-label="Remove this message" title="Remove">
+            <X size={11} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
 /** A menu above the prompt. The arrow keys go through its rows. */
 function Popover({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);

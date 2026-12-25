@@ -6154,18 +6154,57 @@ iframe.viz-frame:not(.fill) {
   font-size: 11.5px;
 }
 
-.cc-context-chip button {
+.cc-context-chip button,
+.cc-chip-remove {
   display: inline-flex;
   padding: 2px;
   border-radius: 4px;
   color: var(--text-faint);
 }
 
-.cc-context-chip button:hover {
+.cc-context-chip button:hover,
+.cc-chip-remove:hover {
   color: var(--text);
   background: var(--bg-hover);
 }
 
+.cc-queue {
+  padding: 7px 10px 6px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.cc-queue-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.cc-queued {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.cc-queued-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  color: var(--text);
+}
+
+.cc-queued-text:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+}
 .cc-bar {
   display: flex;
   align-items: center;

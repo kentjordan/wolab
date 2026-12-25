@@ -23,6 +23,7 @@ import {
   type ConversationStatus,
   type PermissionItem,
   type PermissionMode,
+  type QueuedMessage,
 } from "./conversation";
 import {
   archiveEntry,
@@ -298,7 +299,7 @@ async function saveConversation(conv: Conversation) {
   window.clearTimeout(saveTimers.get(conv.id));
   saveTimers.delete(conv.id);
   if (conv.isEmpty) return;
-  const { sessionId, todos, draft, effort, permissionMode } = conv.state;
+  const { sessionId, todos, effort, permissionMode } = conv.state;
   saveEntry({
     id: conv.id,
     root: conv.root,
@@ -314,7 +315,7 @@ async function saveConversation(conv: Conversation) {
     await saveMessages(conv.id, {
       items: conv.messages,
       todos,
-      draft,
+      ...conv.unsent,
       effort,
       // "Allow all" has to be chosen again.
       permissionMode: permissionMode === "bypassPermissions" ? undefined : permissionMode,
@@ -405,25 +406,33 @@ function buildIdeContext(): { block: string; label: string } | null {
   return { block: `<ide_context>\n${lines.join("\n")}\n</ide_context>`, label };
 }
 
-export async function sendMessage(text: string) {
-  const trimmed = text.trim();
+/** Send what is in the prompt. While Claude is working it is queued. */
+export async function sendDraft() {
   const conv = active;
-  if (!trimmed || !conv || conv.state.phase !== "idle") return;
+  if (!conv) return;
+  const text = conv.state.draft.trim();
+  if (!text) return;
+  // At once: a second Enter must not send it again.
+  conv.patch({ draft: "" });
   // Claude Code's commands for its terminal, which it can't run in a session of the SDK.
-  if (trimmed === "/login" || trimmed === "/logout") {
-    conv.patch({ draft: "" });
-    if (trimmed === "/login") openSignIn();
-    else await signOut();
-    return;
-  }
+  if (text === "/login") openSignIn();
+  else if (text === "/logout") await signOut();
+  else await deliver(conv, text);
+}
+
+/** Send a message of the app's own, such as "Continue", unless Claude is working already. */
+export async function sendMessage(text: string) {
+  if (active) await deliver(active, text, false);
+}
+
+async function deliver(conv: Conversation, text: string, mayQueue = true) {
   const { saveBeforeSend, includeContext } = claudeStore.get();
   if (saveBeforeSend) {
     await saveAll();
     await Promise.all([flushAllNotebooks(), flushAllJupyter()]);
-    if (conv !== active || conv.state.phase !== "idle") return;
   }
-  conv.patch({ draft: "" });
-  const sending = conv.send(trimmed, includeContext ? buildIdeContext() : null);
+  if (!mayQueue && conv.state.phase !== "idle") return;
+  const sending = conv.send(text, includeContext ? buildIdeContext() : null);
   void saveConversation(conv);
   // Writing in an archived conversation takes it out of the archive.
   if (findEntry(conv.root, conv.id)?.archived) archiveEntry(conv.root, conv.id, false);
@@ -443,6 +452,20 @@ export function conversationItems(id: string): ChatItem[] | null {
 /** Stop the active conversation's turn, or that of a given one. */
 export async function interrupt(id?: string) {
   await (id ? live.get(id) : active)?.interrupt();
+}
+
+/** Stop what Claude is doing and let it go on with the queued messages. */
+export async function sendQueuedNow() {
+  await active?.interrupt(true);
+}
+
+/** Put a queued message back into the prompt. */
+export async function editQueued(message: QueuedMessage) {
+  await active?.withdraw([message], true);
+}
+
+export async function removeQueued(message: QueuedMessage) {
+  await active?.withdraw([message], false);
 }
 
 export function respondPermission(

@@ -11,7 +11,8 @@ the SDK on first use). It owns one ``ClaudeSDKClient`` session and speaks JSON
 lines:
 
 stdin (IDE -> bridge)
-    {"type": "user", "context": "...", "text": "..."}
+    {"type": "user", "id": "<uuid>", "context": "...", "text": "..."}
+    {"type": "withdraw", "id": "<uuid>", "request_id": "..."}    (a message Claude has not taken up yet)
     {"type": "permission_response", "id": "...", "behavior": "allow"|"deny",
      "always": bool, "updated_input": {...}, "message": "..."}
     {"type": "interrupt", "request_id": "..."}
@@ -23,6 +24,9 @@ stdout (bridge -> IDE)
     {"type": "ready", "models": [...], ...}
     SDK messages, serialized as {"type": "assistant"|"user"|"system"|"result"|
     "stream_event"|...}
+    {"type": "command_lifecycle", "command_uuid": "...", "state": "queued"|"started"|...}
+        what became of a message; sent during a turn it starts with Claude's
+        next step, or as a turn of its own
     {"type": "permission_request", "id": "...", "tool_name": ..., "input": ...}
     {"type": "control_result", "request_id": "...", "ok": bool, ...}
     {"type": "bridge_error", "message": "..."}
@@ -227,6 +231,7 @@ try:
         create_sdk_mcp_server,
         tool,
     )
+    from claude_agent_sdk._internal.message_parser import parse_message
 except ImportError as exc:  # pragma: no cover - reported to the IDE
     emit({"type": "bridge_error", "fatal": True, "message": f"The Claude Code Python SDK (claude-agent-sdk) is not installed: {exc}"})
     sys.exit(3)
@@ -314,7 +319,7 @@ async def user_message(cmd: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
     """The user's message as the SDK takes it. The text comes last: Claude Code
     looks for commands and mentioned files only there."""
     content = [{"type": "text", "text": text} for text in (cmd.get("context"), cmd.get("text")) if text]
-    yield {"type": "user", "message": {"role": "user", "content": content}, "parent_tool_use_id": None}
+    yield {"type": "user", "uuid": cmd["id"], "message": {"role": "user", "content": content}, "parent_tool_use_id": None}
 
 async def main() -> None:
     cfg: dict[str, Any] = json.loads(os.environ.get("AN_BRIDGE_OPTIONS") or "{}")
@@ -533,15 +538,18 @@ async def main() -> None:
         }
     )
 
-    # The SDK's own object behind the client: only there can the effort of a
-    # running session be changed.
+    # The SDK's own object behind the client: only there are the frames about
+    # queued messages, which the client leaves out, and the requests about them.
     session = client._query
     assert session is not None
 
     async def pump() -> None:
         try:
-            async for message in client.receive_messages():
-                emit(message_to_dict(message))
+            async for frame in session.receive_messages():
+                if frame.get("type") == "command_lifecycle":
+                    emit(frame)
+                elif message := parse_message(frame):
+                    emit(message_to_dict(message))
         except Exception as exc:
             why = f" unexpectedly (exit code {exc.exit_code})." if isinstance(exc, ProcessError) else f": {exc}"
             emit({"type": "bridge_error", "fatal": True, "message": f"Claude Code stopped{why}"})
@@ -569,6 +577,9 @@ async def main() -> None:
             elif kind == "set_effort":
                 await session._send_control_request({"subtype": "apply_flag_settings", "settings": {"effortLevel": cmd.get("effort")}})
                 reply(cmd, True)
+            elif kind == "withdraw":
+                result = await session._send_control_request({"subtype": "cancel_async_message", "message_uuid": cmd["id"]})
+                reply(cmd, True, value=bool(result.get("cancelled")))
             else:
                 reply(cmd, False, error=f"Unknown command: {kind}")
         except Exception as exc:
