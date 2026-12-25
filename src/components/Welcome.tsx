@@ -221,6 +221,11 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
     setSelectName(false);
   }, [selectName, name]);
 
+  // After a failure the log opens by itself: its end tells why.
+  useEffect(() => {
+    if (phase === "setup-failed") setShowLog(true);
+  }, [phase]);
+
   useEffect(() => {
     if (showLog && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [log, showLog]);
@@ -334,10 +339,10 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
               )}
               {log.length > 0 && (
                 <>
-                  <button type="button" className={`np-log-toggle${showLog || phase === "setup-failed" ? " open" : ""}`} onClick={() => setShowLog(!showLog)}>
+                  <button type="button" className={`np-log-toggle${showLog ? " open" : ""}`} onClick={() => setShowLog(!showLog)}>
                     <ChevronRight size={12} /> Details
                   </button>
-                  {(showLog || phase === "setup-failed") && (
+                  {showLog && (
                     <pre className="np-log" ref={logRef}>
                       {log.join("\n")}
                     </pre>
