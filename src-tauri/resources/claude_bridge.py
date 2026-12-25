@@ -478,6 +478,9 @@ async def main() -> None:
         # Lets the user switch to "bypassPermissions" later; never the default.
         extra_args={"allow-dangerously-skip-permissions": None},
         cli_path=cfg.get("cli_path") or None,
+        # The SDK gives up on the session at a message over 1 MB. An edit of a
+        # notebook reports the whole file, with all its charts.
+        max_buffer_size=1 << 30,
         # Claude Code normally loads the descriptions of such tools only when it searches
         # for them. These are few and used often, so that would only cost a step each time.
         mcp_servers={"ade": {**ade_server, "alwaysLoad": True}},  # type: ignore[dict-item]
