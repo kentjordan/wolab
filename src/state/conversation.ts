@@ -588,7 +588,7 @@ export class Conversation {
       const procId = await this.runningProcess();
       if (turn !== this.turn) return;
       this.patch({ phase: "working", activity: "Thinking…" });
-      await ipc.claudeSend(procId, { type: "user", text: context ? `${text}\n\n${context.block}` : text });
+      await ipc.claudeSend(procId, { type: "user", context: context?.block, text });
     } catch (err) {
       if (turn !== this.turn) return; // stopped, or the exit was reported already
       const tail = this.state.stderr.slice(-6).join("\n");

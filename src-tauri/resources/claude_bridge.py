@@ -11,7 +11,7 @@ the SDK on first use). It owns one ``ClaudeSDKClient`` session and speaks JSON
 lines:
 
 stdin (IDE -> bridge)
-    {"type": "user", "text": "..."}
+    {"type": "user", "context": "...", "text": "..."}
     {"type": "permission_response", "id": "...", "behavior": "allow"|"deny",
      "always": bool, "updated_input": {...}, "message": "..."}
     {"type": "interrupt", "request_id": "..."}
@@ -47,6 +47,7 @@ import sys
 import traceback
 import uuid
 import warnings
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -307,6 +308,13 @@ def model_to_dict(model: dict[str, Any]) -> dict[str, Any]:
         "older": bool(model.get("overflow")),
         "efforts": model.get("supportedEffortLevels") or [],
     }
+
+
+async def user_message(cmd: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+    """The user's message as the SDK takes it. The text comes last: Claude Code
+    looks for commands and mentioned files only there."""
+    content = [{"type": "text", "text": text} for text in (cmd.get("context"), cmd.get("text")) if text]
+    yield {"type": "user", "message": {"role": "user", "content": content}, "parent_tool_use_id": None}
 
 async def main() -> None:
     cfg: dict[str, Any] = json.loads(os.environ.get("AN_BRIDGE_OPTIONS") or "{}")
@@ -578,7 +586,7 @@ async def main() -> None:
             kind = cmd.get("type")
             if kind == "user":
                 try:
-                    await client.query(cmd.get("text") or "")
+                    await client.query(user_message(cmd))
                 except Exception as exc:
                     emit({"type": "bridge_error", "message": f"Could not send the message: {exc}"})
             elif kind == "ide_action_result":
