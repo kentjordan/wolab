@@ -45,6 +45,7 @@ import shutil
 import sys
 import traceback
 import uuid
+import warnings
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -206,6 +207,7 @@ try:
     import claude_agent_sdk
     from claude_agent_sdk import (
         AssistantMessage,
+        CanUseToolShadowedWarning,
         ClaudeAgentOptions,
         ClaudeSDKClient,
         PermissionResultAllow,
@@ -488,12 +490,14 @@ async def main() -> None:
         # By default only the IDE's tools are loaded: the user's own MCP servers
         # and account connectors add startup time and context. Opt in via settings.
         strict_mcp_config=not cfg.get("use_user_mcp"),
-        # These IDE tools only show things or read notebook state; no prompt needed.
+        # These IDE tools only show things or read notebook state; no prompt needed
+        # (the SDK warns that it then never asks).
         # run_cells executes code, so it asks like Bash does (unless the mode allows),
         # and arrange_cells asks like an edit does.
         allowed_tools=["mcp__ade__open_visualization", "mcp__ade__open_file", "mcp__ade__notebook_state"],
     )
 
+    warnings.simplefilter("ignore", CanUseToolShadowedWarning)
     client = ClaudeSDKClient(options=options)
     try:
         await client.connect()
