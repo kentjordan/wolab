@@ -116,7 +116,8 @@ export interface NotebookState {
   /** Local edits not yet sent to the kernel. */
   local: Record<string, string>;
   agentChanges: Record<string, AgentChange>;
-  removed: { id: string; code: string; index: number; at: number; by: Author }[];
+  /** Cells deleted elsewhere: their code before anyone else changed it, and at the end. */
+  removed: { id: string; code: string; last: string; index: number; at: number; by: Author }[];
   running: boolean;
 }
 
@@ -553,9 +554,11 @@ export class NotebookSession {
     const patch: Partial<NotebookState> = { cells: { ...now.cells, [id]: cell } };
     if (!now.order.includes(id)) patch.order = [...now.order, id];
     const before = now.cells[id]?.code;
-    const back = external && before === undefined ? now.removed.find((r) => r.code === cell.code) : undefined;
-    if (back) patch.removed = now.removed.filter((r) => r !== back);
-    else if (external && before !== cell.code) {
+    const back = external && before === undefined ? now.removed.find((r) => r.last === cell.code) : undefined;
+    if (back) {
+      patch.removed = now.removed.filter((r) => r !== back);
+      if (back.code !== cell.code) patch.agentChanges = put(now.agentChanges, id, { kind: "changed", prevCode: back.code, at: Date.now(), by: back.by });
+    } else if (external && before !== cell.code) {
       const { mark, local } = this.changedElsewhere(id, before, cell.code);
       patch.agentChanges = put(now.agentChanges, id, mark);
       patch.local = put(now.local, id, local);
@@ -1053,10 +1056,11 @@ function withoutExecution({ executions, outputs, consoles }: Results, id: string
   return { executions: put(executions, id, undefined), outputs: put(outputs, id, undefined), consoles: put(consoles, id, undefined) };
 }
 
-/** The entry for a cell that someone else deletes, unless it is empty. */
-function removedCell({ cells, local, order }: NotebookState, id: string): NotebookState["removed"] {
-  const code = local[id] ?? cells[id]?.code ?? "";
-  return code.trim() ? [{ id, code, index: order.indexOf(id), at: Date.now(), by: currentAuthor() }] : [];
+/** The entry for a cell that someone else deletes, unless it is empty or they had added it themselves. */
+function removedCell({ cells, local, order, agentChanges }: NotebookState, id: string): NotebookState["removed"] {
+  const last = local[id] ?? cells[id]?.code ?? "";
+  const code = agentChanges[id]?.prevCode ?? last;
+  return code.trim() ? [{ id, code, last, index: order.indexOf(id), at: Date.now(), by: currentAuthor() }] : [];
 }
 
 /** Visualizations contained in an output media payload. */
