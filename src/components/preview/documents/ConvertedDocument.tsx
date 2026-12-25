@@ -174,7 +174,7 @@ function ConvertedHtml({ htmlPath, url, path, reloading }: { htmlPath: string; u
       <div className="pv-body">
         <ReloadBar active={reloading} />
         {/* sandbox="" : no scripts, no same-origin access, no navigation of the app. */}
-        <iframe className="docv-frame" title="Converted document" sandbox="" srcDoc={srcDoc} />
+        <iframe className="docv-frame" aria-label="Converted document" sandbox="" srcDoc={srcDoc} />
       </div>
     </div>
   );

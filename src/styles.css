@@ -5030,19 +5030,30 @@ textarea.w-input {
 }
 
 .viz-actions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 24px;
   opacity: 0;
   transition: opacity 0.15s;
 }
 
-.viz-output:hover .viz-actions {
+.viz-output:hover .viz-actions,
+.viz-actions:focus-within {
   opacity: 1;
+}
+
+/* The buttons of a cell's last chart and its run time share a line. */
+.nb-output:has(> .viz-output:last-child, > :last-child > .viz-output:last-child) + .nb-cell-meta {
+  height: 24px;
+  margin: -36px 0 12px;
+  padding-top: 0;
+  pointer-events: none;
+}
+
+.nb-output:has(.viz-output:hover, .viz-actions:focus-within) + .nb-cell-meta .nb-defs {
+  visibility: hidden;
 }
 
 .viz-kind {
@@ -5056,18 +5067,15 @@ textarea.w-input {
   align-items: center;
   gap: 5px;
   height: 24px;
-  padding: 0 9px;
+  padding: 0 7px;
   border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
-  color: var(--text);
+  color: var(--text-muted);
   font-size: 11.5px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .viz-action:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 .viz-frame {

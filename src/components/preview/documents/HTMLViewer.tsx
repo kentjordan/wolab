@@ -82,7 +82,7 @@ export default function HTMLViewer({ path, version }: PreviewProps) {
           key={`${reloadKey}:${scripts ? 1 : 0}`}
           className="htmlv-frame"
           style={width ? { width, flex: "0 0 auto" } : undefined}
-          title="HTML preview"
+          aria-label="HTML preview"
           // Never add allow-same-origin: the page must stay isolated from the app.
           sandbox={scripts ? "allow-scripts" : ""}
           referrerPolicy="no-referrer"

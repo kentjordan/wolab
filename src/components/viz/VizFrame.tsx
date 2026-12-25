@@ -14,7 +14,7 @@ export const VizFrame = memo(function VizFrame({ spec, fill, adaptTheme = true }
   }
   if (spec.kind === "html") {
     // Interactive documents (Bokeh, folium, ...) run in their own sandbox.
-    return <iframe className={`viz-frame${fill ? " fill" : ""}`} sandbox="allow-scripts" srcDoc={spec.html} title="visualization" />;
+    return <iframe className={`viz-frame${fill ? " fill" : ""}`} sandbox="allow-scripts" srcDoc={spec.html} aria-label="Chart" />;
   }
   return <SandboxChart spec={spec} fill={fill} theme={theme} adaptTheme={adaptTheme} />;
 });
@@ -51,7 +51,7 @@ function SandboxChart({ spec, fill, theme, adaptTheme }: { spec: VizSpec; fill?:
         className={`viz-frame${fill ? " fill" : ""}`}
         src={SANDBOX_URL}
         sandbox="allow-scripts"
-        title="chart"
+        aria-label="Chart"
         style={fill ? undefined : { height }}
       />
       {error && <div className="viz-error">{error}</div>}

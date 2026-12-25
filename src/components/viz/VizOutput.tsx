@@ -10,6 +10,10 @@ export const VizOutput = memo(function VizOutput({ spec, source }: { spec: VizSp
   const open = () => openViz(spec, { source });
   return (
     <div className="viz-output">
+      <div onDoubleClick={open}>
+        <VizFrame spec={spec} />
+      </div>
+      {/* Not on the chart, where chart libraries have buttons of their own. */}
       <div className="viz-actions">
         <span className="viz-kind">{VIZ_LABEL[spec.kind]}</span>
         <button className="viz-action" onClick={open} title="Open in a window">
@@ -25,9 +29,6 @@ export const VizOutput = memo(function VizOutput({ spec, source }: { spec: VizSp
         >
           <Save size={13} />
         </button>
-      </div>
-      <div onDoubleClick={open}>
-        <VizFrame spec={spec} />
       </div>
     </div>
   );
