@@ -479,7 +479,15 @@ export class Conversation {
       throw new StoppedError();
     }
     this.patch({ procId, stderr: [] });
+    // What was chosen while it was being launched.
+    const { model, effort, permissionMode } = this.state;
+    const chosen = [
+      model !== s.model && this.setModel(model),
+      effort !== s.effort && this.setEffort(effort),
+      permissionMode !== s.permissionMode && this.setPermissionMode(permissionMode),
+    ];
     await ready;
+    await Promise.all(chosen);
     this.prewarmFailed = false;
     return procId;
   }
