@@ -20,7 +20,7 @@ stdin (IDE -> bridge)
     {"type": "set_effort", "effort": "...", "request_id": "..."}
 
 stdout (bridge -> IDE)
-    {"type": "ready", ...}
+    {"type": "ready", "models": [...], ...}
     SDK messages, serialized as {"type": "assistant"|"user"|"system"|"result"|
     "stream_event"|...}
     {"type": "permission_request", "id": "...", "tool_name": ..., "input": ...}
@@ -298,6 +298,16 @@ def suggestion_to_dict(s: Any) -> dict[str, Any]:
         return {"type": getattr(s, "type", "unknown")}
 
 
+def model_to_dict(model: dict[str, Any]) -> dict[str, Any]:
+    """A model Claude Code offers, as the IDE's menu shows it."""
+    return {
+        "id": model.get("value"),
+        "name": model.get("displayName"),
+        "model": model.get("resolvedModel"),
+        "older": bool(model.get("overflow")),
+        "efforts": model.get("supportedEffortLevels") or [],
+    }
+
 async def main() -> None:
     cfg: dict[str, Any] = json.loads(os.environ.get("AN_BRIDGE_OPTIONS") or "{}")
     loop = asyncio.get_running_loop()
@@ -511,6 +521,7 @@ async def main() -> None:
             "type": "ready",
             "sdk_version": getattr(claude_agent_sdk, "__version__", None),
             "python": sys.version.split()[0],
+            "models": [model_to_dict(m) for m in (await client.get_server_info() or {}).get("models") or []],
         }
     )
 

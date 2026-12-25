@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ipc } from "../../lib/ipc";
+import { EFFORT_LABEL, effortIn, modelChoices, modelEfforts, modelName, type ClaudeModel } from "../../lib/models";
 import { basename, isInside, relative } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
@@ -35,6 +36,8 @@ import {
   ArrowUp,
   AtSign,
   Check,
+  ChevronDown,
+  ChevronRight,
   ClipboardList,
   Code,
   FileCode,
@@ -60,17 +63,6 @@ export const MODES: { id: PermissionMode; label: string; hint: string; Icon: typ
 /** Shift+Tab never lands on "Allow all"; pick it from the menu on purpose. */
 const CYCLE = MODES.filter((m) => m.id !== "bypassPermissions");
 
-export const MODELS = [
-  { id: "", label: "Default" },
-  { id: "fable", label: "Fable" },
-  { id: "opus", label: "Opus" },
-  { id: "sonnet", label: "Sonnet" },
-  { id: "haiku", label: "Haiku" },
-];
-
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-const EFFORT_LABEL: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
-
 type Menu = "attach" | "commands" | "mode" | "model" | "mention" | null;
 
 function insertAtCursor(el: HTMLTextAreaElement | null, text: string) {
@@ -91,9 +83,8 @@ export function Composer() {
   const draft = useStore(claudeStore, (s) => s.draft);
   const phase = useStore(claudeStore, (s) => s.phase);
   const mode = useStore(claudeStore, (s) => s.permissionMode);
-  const model = useStore(claudeStore, (s) => s.model);
-  const activeModel = useStore(claudeStore, (s) => s.activeModel);
-  const effort = useStore(claudeStore, (s) => s.effort);
+  const model = useStore(claudeStore, (s) => modelName(s.models, s.model, s.activeModel));
+  const effort = useStore(claudeStore, (s) => effortIn(modelEfforts(s.models, s.model), s.effort));
   const includeContext = useStore(claudeStore, (s) => s.includeContext);
   const active = useStore(editorStore, activeFile);
   const [menu, setMenu] = useState<Menu>(null);
@@ -137,8 +128,6 @@ export function Composer() {
   };
 
   const modeInfo = MODES.find((m) => m.id === mode) ?? { id: mode, label: mode, hint: "", Icon: Hand };
-  const modelLabel = MODELS.find((m) => m.id === model)?.label ?? model;
-  const shownModel = model ? modelLabel : (activeModel?.replace(/^claude-/, "").replace(/-(\d+)-(\d+).*$/, " $1.$2").replace(/^\w/, (c) => c.toUpperCase()) ?? "Default");
 
   return (
     <div className="cc-composer-wrap" ref={boxRef}>
@@ -197,7 +186,7 @@ export function Composer() {
           )}
           <div className="spacer" />
           <button className={`cc-model${menu === "model" ? " on" : ""}`} title="Model and effort" onClick={() => setMenu(menu === "model" ? null : "model")}>
-            {shownModel}
+            {model}
             {effort && <span className="cc-model-effort">{EFFORT_LABEL[effort]}</span>}
           </button>
           <button className={`cc-mode mode-${mode}${menu === "mode" ? " on" : ""}`} title={`${modeInfo.hint} (Shift+Tab to switch)`} onClick={() => setMenu(menu === "mode" ? null : "mode")}>
@@ -453,30 +442,47 @@ function CommandPalette({ textarea, close, openMention }: { textarea: React.RefO
 }
 
 function ModelMenu() {
+  const models = useStore(claudeStore, (s) => s.models);
   const model = useStore(claudeStore, (s) => s.model);
-  const effort = useStore(claudeStore, (s) => s.effort);
+  const chosenEffort = useStore(claudeStore, (s) => s.effort);
+  const choices = modelChoices(models);
+  const older = choices.filter((m) => m.older);
+  const [showOlder, setShowOlder] = useState(older.some((m) => m.id === model));
+  const efforts = modelEfforts(models, model);
+  const effort = effortIn(efforts, chosenEffort);
+  const row = (m: Pick<ClaudeModel, "id" | "name">, hint?: string) => (
+    <MenuRow key={m.id || "default"} label={m.name} hint={hint} right={m.id === model ? <Check size={14} /> : null} onClick={() => void setModel(m.id)} />
+  );
+  const standard = modelName(models, "");
   return (
     <Popover className="cc-model-menu">
       <div className="cc-section-title">Model</div>
-      {MODELS.map((m) => (
-        <MenuRow key={m.id || "default"} label={m.label} hint={m.id ? undefined : "Your Claude Code default"} right={m.id === model ? <Check size={14} /> : null} onClick={() => void setModel(m.id)} />
-      ))}
-      <div className="cc-section-title cc-divider">Effort</div>
-      <div className="cc-row static">
-        <span className="cc-row-label">{EFFORT_LABEL[effort]}</span>
-        <span className="cc-row-right">
-          <span className="cc-effort" role="radiogroup" aria-label="Effort">
-            {EFFORTS.map((e, i) => (
-              <button
-                key={e}
-                className={`cc-effort-dot${effort && EFFORTS.indexOf(effort) >= i ? " on" : ""}${effort === e ? " current" : ""}`}
-                title={EFFORT_LABEL[e]}
-                onClick={() => setEffort(e)}
-              />
-            ))}
-          </span>
-        </span>
+      <div className="cc-model-list">
+        {row({ id: "", name: "Default" }, standard === "Default" ? "Your Claude Code default" : standard)}
+        {choices.filter((m) => !m.older).map((m) => row(m))}
+        {older.length > 0 && <MenuRow label="Earlier versions" right={showOlder ? <ChevronDown size={14} /> : <ChevronRight size={14} />} onClick={() => setShowOlder(!showOlder)} />}
+        {showOlder && older.map((m) => row(m))}
       </div>
+      {effort && (
+        <>
+          <div className="cc-section-title cc-divider">Effort</div>
+          <div className="cc-row static">
+            <span className="cc-row-label">{EFFORT_LABEL[effort]}</span>
+            <span className="cc-row-right">
+              <span className="cc-effort" role="radiogroup" aria-label="Effort">
+                {efforts.map((e, i) => (
+                  <button
+                    key={e}
+                    className={`cc-effort-dot${efforts.indexOf(effort) >= i ? " on" : ""}${effort === e ? " current" : ""}`}
+                    title={EFFORT_LABEL[e] ?? e}
+                    onClick={() => void setEffort(e)}
+                  />
+                ))}
+              </span>
+            </span>
+          </div>
+        </>
+      )}
     </Popover>
   );
 }

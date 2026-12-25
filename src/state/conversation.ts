@@ -7,6 +7,7 @@
 // Several conversations can run at the same time. `claude.ts` decides which one
 // the panel shows; the others keep working in the background.
 import { Channel, errorMessage, ipc, type ClaudeEvent } from "../lib/ipc";
+import type { ClaudeModel } from "../lib/models";
 import { changesPackages, modifiedPath, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
 import { basename, relative } from "../lib/paths";
 import { onDiskChange } from "./editor";
@@ -133,6 +134,8 @@ export interface ConversationHost {
   signInFailed(conv: Conversation): void;
   isActive(conv: Conversation): boolean;
   useUserMcp(): boolean;
+  /** Which models this Claude Code offers. */
+  modelsKnown(models: ClaudeModel[]): void;
 }
 
 /** Tools that need the user's answer, not just a go-ahead. */
@@ -815,6 +818,7 @@ export class Conversation {
       case "ready":
         this.settleReady();
         this.patch({ sdkVersion: msg.sdk_version ?? null });
+        this.host.modelsKnown(Array.isArray(msg.models) ? msg.models : []);
         break;
       case "permission_request":
         this.handlePermissionRequest(msg);

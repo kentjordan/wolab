@@ -7,6 +7,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { errorMessage, ipc, type ClaudeInfo } from "../lib/ipc";
 import { toolTarget, toolVerb, type ToolInput } from "../lib/claudeTools";
+import type { ClaudeModel } from "../lib/models";
 import { relative } from "../lib/paths";
 import { createStore, storage } from "../lib/store";
 import {
@@ -56,6 +57,8 @@ interface ClaudeState extends ConversationState {
   saveBeforeSend: boolean;
   /** Load the user's own MCP servers and claude.ai connectors (slower startup). */
   useUserMcp: boolean;
+  /** What Claude Code offered last; empty until it first ran. */
+  models: ClaudeModel[];
 }
 
 /** How a new conversation starts. Another effort or mode counts for the one it was chosen in. */
@@ -72,6 +75,7 @@ export const claudeStore = createStore<ClaudeState>({
   includeContext: storage.get("an.claude.includeContext", true),
   saveBeforeSend: storage.get("an.claude.saveBeforeSend", true),
   useUserMcp: storage.get("an.claude.useUserMcp", false),
+  models: storage.get<ClaudeModel[]>("an.claude.models", []),
 });
 
 /** A conversation at work, as the dashboard shows it. */
@@ -136,6 +140,10 @@ const host: ConversationHost = {
   },
   isActive: (conv) => conv === active,
   useUserMcp: () => claudeStore.get().useUserMcp,
+  modelsKnown(models) {
+    storage.set("an.claude.models", models);
+    claudeStore.set({ models });
+  },
 };
 
 /** Claude is changing the open project right now. */
