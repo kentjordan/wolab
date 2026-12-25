@@ -7,7 +7,7 @@
 import { idb } from "../lib/idb";
 import type { Todo } from "../lib/claudeTools";
 import { createStore, storage } from "../lib/store";
-import { conversationStatus, lastStep, type ChatItem, type ConversationStatus } from "./conversation";
+import { conversationStatus, lastStep, type ChatItem, type ConversationState, type ConversationStatus } from "./conversation";
 
 export interface ConversationEntry {
   id: string;
@@ -25,7 +25,7 @@ export interface ConversationEntry {
   todos?: { done: number; total: number };
 }
 
-export interface SavedMessages {
+export interface SavedMessages extends Partial<Pick<ConversationState, "effort" | "permissionMode">> {
   items: ChatItem[];
   todos: Todo[];
   draft: string;

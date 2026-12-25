@@ -16,6 +16,7 @@ import {
   type BackgroundTask,
   type ChatItem,
   type ConversationHost,
+  type ConversationInit,
   type ConversationSettings,
   type ConversationState,
   type ConversationStatus,
@@ -57,15 +58,15 @@ interface ClaudeState extends ConversationState {
   useUserMcp: boolean;
 }
 
-const savedSettings = (): ConversationSettings => ({
+/** How a new conversation starts. Another effort or mode counts for the one it was chosen in. */
+const startSettings = (): ConversationSettings => ({
   model: storage.get("an.claude.model", ""),
-  // Extra high by default (an empty value from older settings means default too).
-  effort: storage.get("an.claude.effort", "xhigh") || "xhigh",
-  permissionMode: storage.get<PermissionMode>("an.claude.permissionMode", "default"),
+  effort: "xhigh",
+  permissionMode: "default",
 });
 
 export const claudeStore = createStore<ClaudeState>({
-  ...emptyState(savedSettings()),
+  ...emptyState(startSettings()),
   conversationId: null,
   info: null,
   includeContext: storage.get("an.claude.includeContext", true),
@@ -168,9 +169,18 @@ async function retire(conv: Conversation) {
   await conv.stop();
 }
 
-function create(init: Omit<ConstructorParameters<typeof Conversation>[0], "settings">): Conversation {
-  const { model, effort, permissionMode } = claudeStore.get();
-  return new Conversation({ ...init, settings: { model, effort, permissionMode } }, host);
+function create(init: Omit<ConversationInit, "settings">, saved?: SavedMessages | null): Conversation {
+  const { model, effort, permissionMode } = startSettings();
+  return new Conversation(
+    {
+      ...init,
+      settings: { model, effort: saved?.effort ?? effort, permissionMode: saved?.permissionMode ?? permissionMode },
+      items: saved?.items ?? init.items,
+      todos: saved?.todos,
+      draft: saved?.draft ?? init.draft,
+    },
+    host,
+  );
 }
 
 /** Show a conversation in the panel. The previous one goes on in the background
@@ -280,7 +290,7 @@ async function saveConversation(conv: Conversation) {
   window.clearTimeout(saveTimers.get(conv.id));
   saveTimers.delete(conv.id);
   if (conv.isEmpty) return;
-  const { sessionId, todos, draft } = conv.state;
+  const { sessionId, todos, draft, effort, permissionMode } = conv.state;
   saveEntry({
     id: conv.id,
     root: conv.root,
@@ -293,7 +303,14 @@ async function saveConversation(conv: Conversation) {
   });
   if (conv === active) setCurrentId(conv.root, conv.id);
   try {
-    await saveMessages(conv.id, { items: conv.messages, todos, draft });
+    await saveMessages(conv.id, {
+      items: conv.messages,
+      todos,
+      draft,
+      effort,
+      // "Allow all" has to be chosen again.
+      permissionMode: permissionMode === "bypassPermissions" ? undefined : permissionMode,
+    });
     saveFailed = false;
   } catch (err) {
     console.error("Could not save a conversation", err);
@@ -430,9 +447,7 @@ export function respondPermission(
 }
 
 export async function setPermissionMode(mode: PermissionMode) {
-  storage.set("an.claude.permissionMode", mode);
-  if (active) await active.setPermissionMode(mode);
-  else claudeStore.set({ permissionMode: mode });
+  await active?.setPermissionMode(mode);
 }
 
 export async function setModel(model: string) {
@@ -442,9 +457,7 @@ export async function setModel(model: string) {
 }
 
 export function setEffort(effort: string) {
-  storage.set("an.claude.effort", effort);
-  if (active) active.setEffort(effort);
-  else claudeStore.set({ effort });
+  active?.setEffort(effort);
 }
 
 export function setIncludeContext(v: boolean) {
@@ -545,18 +558,8 @@ export async function openConversation(id: string): Promise<boolean> {
       return false;
     }
     if (request !== opening || projectStore.get().root !== root) return false;
-    conv =
-      live.get(id) ??
-      create({
-        id,
-        root,
-        title: entry.title,
-        sessionId: entry.sessionId,
-        at: entry.at,
-        items: saved?.items ?? [{ kind: "notice", id: "notice-missing", level: "info", text: "The messages of this conversation are no longer stored here. Claude still has them: your next message continues it." }],
-        todos: saved?.todos,
-        draft: saved?.draft,
-      });
+    const missing: ChatItem = { kind: "notice", id: "notice-missing", level: "info", text: "The messages of this conversation are no longer stored here. Claude still has them: your next message continues it." };
+    conv = live.get(id) ?? create({ id, root, title: entry.title, sessionId: entry.sessionId, at: entry.at, items: [missing] }, saved);
   }
   if (conv.root !== root) return false;
   // Something typed in a conversation that never started would be lost.
@@ -600,8 +603,7 @@ export async function resetClaude() {
   const previous = active;
   opening++;
   active = null;
-  const { model, effort, permissionMode } = claudeStore.get();
-  claudeStore.set({ ...emptyState({ model, effort, permissionMode }), conversationId: null });
+  claudeStore.set({ ...emptyState(startSettings()), conversationId: null });
   scheduleSummaries();
   if (previous) leave(previous);
 }
