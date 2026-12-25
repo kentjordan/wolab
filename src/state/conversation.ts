@@ -797,7 +797,7 @@ export class Conversation {
     this.at = Date.now();
     this.currentMessageId = null;
     this.cancelRequests();
-    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent, ...patch });
+    this.patch({ phase: "idle", items: this.items, activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent, ...patch });
     this.host.settled(this, "turn");
   }
 
@@ -807,8 +807,9 @@ export class Conversation {
     this.at = Date.now();
     this.currentMessageId = null;
     this.cancelRequests();
-    this.patch({ phase: "working", activity: "Thinking…", awaitingPermission: false, turnStartedAt: Date.now(), awaitingSince: 0, stalled: false, trouble: null, ...patch });
+    this.patch({ phase: "working", items: this.items, activity: "Thinking…", awaitingPermission: false, turnStartedAt: Date.now(), awaitingSince: 0, stalled: false, trouble: null, ...patch });
   }
+
   private cancelRequests() {
     if (!this.requests.length) return;
     this.setItems(this.items.map((it) => (it.kind === "permission" && it.status === "pending" ? { ...it, status: "cancelled" } : it)));
