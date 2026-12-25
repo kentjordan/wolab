@@ -514,6 +514,8 @@ export async function restoreTabs(root = projectRoot) {
   const saved = storage.get<SavedTabs>(`an.tabs:${root}`, { tabs: [], active: null });
   editorStore.set({ groups: saved.groups ?? [], lastTabs: 0 });
   for (const t of saved.tabs) {
+    const st = await ipc.stat(t.path).catch(() => null);
+    if (st && !st.exists) continue;
     await openFile(t.path, { view: t.view, background: true });
     const tab = getTab(t.path);
     if (tab?.error) void closeTab(t.path, { force: true });
