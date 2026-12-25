@@ -456,8 +456,8 @@ export async function setModel(model: string) {
   else claudeStore.set({ model });
 }
 
-export function setEffort(effort: string) {
-  active?.setEffort(effort);
+export async function setEffort(effort: string) {
+  await active?.setEffort(effort);
 }
 
 export function setIncludeContext(v: boolean) {

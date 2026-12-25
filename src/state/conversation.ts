@@ -665,9 +665,9 @@ export class Conversation {
     await this.applyLive({ type: "set_model", model: model || null });
   }
 
-  setEffort(effort: string) {
+  async setEffort(effort: string) {
     this.patch({ effort });
-    this.requireRestart();
+    await this.applyLive({ type: "set_effort", effort });
   }
 
   /** Change a running session, or restart it before the next message if that fails. */

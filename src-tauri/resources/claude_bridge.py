@@ -17,6 +17,7 @@ stdin (IDE -> bridge)
     {"type": "interrupt", "request_id": "..."}
     {"type": "set_permission_mode", "mode": "...", "request_id": "..."}
     {"type": "set_model", "model": "..."|null, "request_id": "..."}
+    {"type": "set_effort", "effort": "...", "request_id": "..."}
 
 stdout (bridge -> IDE)
     {"type": "ready", ...}
@@ -513,6 +514,11 @@ async def main() -> None:
         }
     )
 
+    # The SDK's own object behind the client: only there can the effort of a
+    # running session be changed.
+    session = client._query
+    assert session is not None
+
     async def pump() -> None:
         try:
             async for message in client.receive_messages():
@@ -540,6 +546,9 @@ async def main() -> None:
                 reply(cmd, True, value=result)
             elif kind == "set_model":
                 await client.set_model(cmd.get("model") or None)
+                reply(cmd, True)
+            elif kind == "set_effort":
+                await session._send_control_request({"subtype": "apply_flag_settings", "settings": {"effortLevel": cmd.get("effort")}})
                 reply(cmd, True)
             else:
                 reply(cmd, False, error=f"Unknown command: {kind}")
