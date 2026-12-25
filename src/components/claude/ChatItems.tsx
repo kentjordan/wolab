@@ -176,16 +176,25 @@ function AfterFailure({ id, signIn }: { id: string; signIn: boolean }) {
   );
 }
 
+/** While Claude is thinking, its last lines are shown as they come. A click shows everything. */
 function ThinkingView({ text, streaming }: { text: string; streaming: boolean }) {
-  const [open, setOpen] = useState(false);
-  if (!text && !streaming) return null;
+  // null = automatic (open only while Claude is thinking) until the user toggles it.
+  const [open, setOpen] = useState<boolean | null>(null);
+  const thought = text.trim();
+  if (!thought && !streaming) return null;
+  const shown = open ?? streaming;
+  const live = open === null;
   return (
     <div className="msg thinking">
-      <button className="thinking-toggle" onClick={() => setOpen(!open)}>
+      <button className="thinking-toggle" onClick={() => setOpen(!shown)} disabled={!thought}>
         <Brain size={12} /> {streaming ? "Thinking…" : "Thought"}
-        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        {thought && (shown ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
       </button>
-      {open && <div className="thinking-text">{text}</div>}
+      {thought && shown && (
+        <div className={`thinking-text${live ? " live" : ""}${live && thought.length > 350 ? " long" : ""}`} onClick={live ? () => setOpen(true) : undefined}>
+          <Markdown text={thought} />
+        </div>
+      )}
     </div>
   );
 }

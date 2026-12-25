@@ -522,8 +522,13 @@ async def main() -> None:
         include_partial_messages=True,
         can_use_tool=can_use_tool,
         stderr=on_cli_stderr,
-        # Lets the user switch to "bypassPermissions" later; never the default.
-        extra_args={"allow-dangerously-skip-permissions": None},
+        extra_args={
+            # Lets the user switch to "bypassPermissions" later; never the default.
+            "allow-dangerously-skip-permissions": None,
+            # Without this, recent models think without saying what. (The option
+            # `thinking` would also turn thinking on where the user has turned it off.)
+            "thinking-display": "summarized",
+        },
         cli_path=cfg.get("cli_path") or None,
         # The SDK gives up on the session at a message over 1 MB. An edit of a
         # notebook reports the whole file, with all its charts.

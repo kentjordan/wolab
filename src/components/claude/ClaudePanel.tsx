@@ -577,7 +577,7 @@ function MessageList() {
       }}
       onClickCapture={(e) => {
         // Whoever opens a card wants to read it from its top.
-        if ((e.target as Element).closest(".tool-head, .thinking-toggle, summary")) stick.current = false;
+        if ((e.target as Element).closest(".tool-head, .thinking-toggle, .thinking-text.live, summary")) stick.current = false;
       }}
     >
       <div className="message-items">

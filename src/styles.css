@@ -2541,8 +2541,28 @@ button.status-item:hover {
   padding-left: 10px;
   border-left: 2px solid var(--border-strong);
   color: var(--text-muted);
+}
+
+.thinking-text .markdown {
   font-size: 11.5px;
-  white-space: pre-wrap;
+}
+
+/* The last lines, as they come. */
+.thinking-text.live {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 130px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.thinking-text.live .markdown {
+  flex-shrink: 0;
+}
+
+.thinking-text.live.long {
+  -webkit-mask-image: linear-gradient(transparent, #000 40px);
+  mask-image: linear-gradient(transparent, #000 40px);
 }
 
 .msg.notice {
@@ -2610,11 +2630,13 @@ button.status-item:hover {
 }
 
 /* Claude's line breaks count, as in a terminal. A `<br>` comes with one of its own. */
-.msg.assistant .markdown p {
+.msg.assistant .markdown p,
+.thinking-text .markdown p {
   white-space: pre-line;
 }
 
-.msg.assistant .markdown p br {
+.msg.assistant .markdown p br,
+.thinking-text .markdown p br {
   display: none;
 }
 
