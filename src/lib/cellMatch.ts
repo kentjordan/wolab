@@ -13,6 +13,8 @@ export interface CellText {
 
 /** How alike two cells must be to count as the same one, edited. */
 const ALIKE = 0.4;
+/** … although another cell has its id. */
+const SURELY_ALIKE = 0.6;
 /** Above this many pairs only identical cells are matched. */
 const MAX_PAIRS = 250_000;
 
@@ -39,14 +41,25 @@ export function matchCells(shown: CellText[], incoming: CellText[]): Map<string,
   return matches;
 }
 
-/** Ids that stand for the same cell in both. Once a cell is added, ids that only number
- *  the cells ("cell-3") each belong to another one, as the content of the cells shows. */
+/** Ids that stand for the same cell in both. They don't once the content of a cell has gone to
+ *  another one: some ids only number the cells ("cell-3"), and marimo gives them out anew. */
 function sameIds(shown: CellText[], incoming: CellText[]): Set<string> {
-  const before = new Map(shown.map((c) => [c.id, c.source]));
-  const changed = incoming.filter((c) => before.get(c.id) !== c.source);
-  const moved = new Set(changed.map((c) => before.get(c.id)?.trim()));
-  const renumbered = changed.some((c) => c.source.trim() && moved.has(c.source.trim()));
-  return new Set(incoming.filter((c) => before.has(c.id) && !(renumbered && changed.includes(c))).map((c) => c.id));
+  const before = new Map(shown.map((c) => [c.id, c.source.trim()]));
+  const unchanged = new Set(incoming.filter((c) => before.get(c.id) === c.source.trim()).map((c) => c.id));
+  const others = [shown, incoming].map((cells) => cells.filter((c) => !unchanged.has(c.id)));
+  const words = others[0].length * others[1].length <= MAX_PAIRS ? tokenizer() : null;
+  const [was, now] = others.map((cells) => cells.map((c) => ({ id: c.id, source: c.source.trim(), words: words?.(c.source) })));
+  type Cell = (typeof was)[number];
+  const alike = (a: Cell, b: Cell) => (a.words && b.words ? similarity(a.words, b.words) : 0);
+  const renumbered = was.some((old) => {
+    const cell = now.find((c) => c.id === old.id);
+    if (!cell) return false;
+    const rewritten = alike(old, cell) < ALIKE;
+    const elsewhere = (one: Cell, cells: Cell[]) =>
+      !!one.source && cells.some((c) => c.id !== one.id && (c.source === one.source || (rewritten && alike(c, one) >= SURELY_ALIKE)));
+    return elsewhere(old, now) || elsewhere(cell, was);
+  });
+  return new Set(incoming.filter((c) => unchanged.has(c.id) || (before.has(c.id) && !renumbered)).map((c) => c.id));
 }
 
 /** The best way to pair cells up in the same order, as [before, after] indexes. */
