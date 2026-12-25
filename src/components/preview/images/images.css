@@ -1,0 +1,118 @@
+/* Image and SVG viewers. */
+
+.iv-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--bg-editor) 60%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.iv-viewport.pannable {
+  cursor: grab;
+}
+
+.iv-viewport.dragging {
+  cursor: grabbing;
+}
+
+.iv-frame {
+  --chk-a: #ffffff;
+  --chk-b: #d9d9d9;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 8px 30px rgba(0, 0, 0, 0.28);
+  background-color: var(--chk-a);
+  background-image:
+    linear-gradient(45deg, var(--chk-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--chk-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--chk-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--chk-b) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  will-change: transform;
+}
+
+:root[data-theme="dark"] .iv-frame,
+:root:not([data-theme]) .iv-frame {
+  --chk-a: #3a3c44;
+  --chk-b: #2c2e35;
+}
+
+.iv-frame.no-checker {
+  background: transparent;
+  box-shadow: none;
+}
+
+.iv-frame img {
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.iv-frame img.pixelated {
+  image-rendering: pixelated;
+}
+
+.iv-frame.loading {
+  visibility: hidden;
+}
+
+.iv-spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.iv-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  border: 1px solid var(--border);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.iv-hint.show {
+  opacity: 1;
+}
+
+.iv-error {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  background: var(--bg-editor);
+}
+
+.iv-frame.bg-light {
+  background: #fff;
+}
+
+.iv-frame.bg-dark {
+  background: #000;
+}

@@ -1,0 +1,515 @@
+// "Ask Claude" composer: prompt box with attach/mention, command palette
+// (session, model, effort, settings) and permission-mode picker.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { ipc } from "../../lib/ipc";
+import { basename, isInside, relative } from "../../lib/paths";
+import { useStore } from "../../lib/store";
+import { authStore, canSignOut, planLabel } from "../../state/auth";
+import {
+  claudeStore,
+  exportTranscript,
+  interrupt,
+  listHistory,
+  newChat,
+  openConversation,
+  openSignIn,
+  restartSession,
+  sendMessage,
+  setDraft,
+  setEffort,
+  setIncludeContext,
+  setModel,
+  setPermissionMode,
+  setSaveBeforeSend,
+  setUseUserMcp,
+  signOut,
+  type PermissionMode,
+} from "../../state/claude";
+import { activeFile, editorStore } from "../../state/editor";
+import { getSelectionInfo } from "../../state/editorView";
+import { projectStore } from "../../state/project";
+import { runInTerminal } from "../../state/terminal";
+import { notify } from "../../state/ui";
+import {
+  ArrowUp,
+  AtSign,
+  Check,
+  ClipboardList,
+  Code,
+  FileCode,
+  Hand,
+  Plus,
+  Square,
+  SquareSlash,
+  TextCursorInput,
+  Upload,
+  ShieldExclamationPoint,
+  Wand2,
+  X,
+} from "../icons";
+
+export const MODES: { id: PermissionMode; label: string; hint: string; Icon: typeof Hand }[] = [
+  { id: "default", label: "Manual", hint: "Asks before edits and most commands", Icon: Hand },
+  { id: "acceptEdits", label: "Accept edits", hint: "Edits and deletes project files without asking", Icon: Code },
+  { id: "plan", label: "Plan", hint: "Explores and presents a plan before editing", Icon: ClipboardList },
+  { id: "auto", label: "Auto", hint: "Runs what it judges lower-risk, blocks the rest, rarely asks", Icon: Wand2 },
+  { id: "bypassPermissions", label: "Allow all", hint: "Runs every command and edit without asking", Icon: ShieldExclamationPoint },
+];
+
+/** Shift+Tab never lands on "Allow all"; pick it from the menu on purpose. */
+const CYCLE = MODES.filter((m) => m.id !== "bypassPermissions");
+
+export const MODELS = [
+  { id: "", label: "Default" },
+  { id: "fable", label: "Fable" },
+  { id: "opus", label: "Opus" },
+  { id: "sonnet", label: "Sonnet" },
+  { id: "haiku", label: "Haiku" },
+];
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const EFFORT_LABEL: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
+
+type Menu = "attach" | "commands" | "mode" | "model" | "mention" | null;
+
+function insertAtCursor(el: HTMLTextAreaElement | null, text: string) {
+  const draft = claudeStore.get().draft;
+  if (!el) return setDraft(draft + text);
+  const start = el.selectionStart ?? draft.length;
+  const end = el.selectionEnd ?? draft.length;
+  const sep = start > 0 && !/\s$/.test(draft.slice(0, start)) ? " " : "";
+  const before = draft.slice(0, start) + sep + text + " ";
+  setDraft(before + draft.slice(end));
+  requestAnimationFrame(() => {
+    el.focus();
+    el.setSelectionRange(before.length, before.length);
+  });
+}
+
+export function Composer() {
+  const draft = useStore(claudeStore, (s) => s.draft);
+  const phase = useStore(claudeStore, (s) => s.phase);
+  const mode = useStore(claudeStore, (s) => s.permissionMode);
+  const model = useStore(claudeStore, (s) => s.model);
+  const activeModel = useStore(claudeStore, (s) => s.activeModel);
+  const effort = useStore(claudeStore, (s) => s.effort);
+  const includeContext = useStore(claudeStore, (s) => s.includeContext);
+  const active = useStore(editorStore, activeFile);
+  const [menu, setMenu] = useState<Menu>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const busy = phase !== "idle";
+  const close = () => {
+    setMenu(null);
+    ref.current?.focus();
+  };
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [draft]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setMenu(null);
+    };
+    // A menu opened with the mouse doesn't have the focus.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const submit = () => {
+    if (!busy && draft.trim()) void sendMessage(draft);
+  };
+
+  const cycleMode = () => {
+    const i = CYCLE.findIndex((m) => m.id === mode);
+    void setPermissionMode(CYCLE[(i + 1) % CYCLE.length].id);
+  };
+
+  const modeInfo = MODES.find((m) => m.id === mode) ?? { id: mode, label: mode, hint: "", Icon: Hand };
+  const modelLabel = MODELS.find((m) => m.id === model)?.label ?? model;
+  const shownModel = model ? modelLabel : (activeModel?.replace(/^claude-/, "").replace(/-(\d+)-(\d+).*$/, " $1.$2").replace(/^\w/, (c) => c.toUpperCase()) ?? "Default");
+
+  return (
+    <div className="cc-composer-wrap" ref={boxRef}>
+      {menu === "attach" && <AttachMenu textarea={ref} close={close} openMention={() => setMenu("mention")} />}
+      {menu === "mention" && <MentionPicker textarea={ref} close={close} />}
+      {menu === "commands" && <CommandPalette textarea={ref} close={close} openMention={() => setMenu("mention")} />}
+      {menu === "mode" && <ModeMenu close={close} />}
+      {menu === "model" && <ModelMenu />}
+      <div className="cc-composer">
+        {includeContext && active && (
+          <div className="cc-context">
+            <span className="cc-context-chip" title="The active file, selection and open tabs are shared with Claude">
+              <FileCode size={11} /> {basename(active)}
+              <button onClick={() => setIncludeContext(false)} aria-label="Don't share editor context">
+                <X size={10} />
+              </button>
+            </span>
+          </div>
+        )}
+        <textarea
+          ref={ref}
+          value={draft}
+          rows={1}
+          placeholder={busy ? "Claude is working… (Esc to stop)" : "Ask Claude"}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            } else if (e.key === "Tab" && e.shiftKey) {
+              e.preventDefault();
+              cycleMode();
+            } else if (e.key === "Escape") {
+              if (!menu && busy) void interrupt();
+            } else if (e.key === "/" && !draft) {
+              e.preventDefault();
+              setMenu("commands");
+            } else if (e.key === "@" && (!draft || /\s$/.test(draft))) {
+              e.preventDefault();
+              setMenu("mention");
+            }
+          }}
+          spellCheck={false}
+        />
+        <div className="cc-bar">
+          <button className={`cc-icon${menu === "attach" ? " on" : ""}`} title="Attach or mention a file" onClick={() => setMenu(menu === "attach" ? null : "attach")}>
+            <Plus size={15} />
+          </button>
+          <button className={`cc-icon boxed${menu === "commands" ? " on" : ""}`} title="Commands (/)" onClick={() => setMenu(menu === "commands" ? null : "commands")}>
+            <SquareSlash size={14} />
+          </button>
+          {!includeContext && active && (
+            <button className="cc-icon" title={`Share ${basename(active)} with Claude`} onClick={() => setIncludeContext(true)}>
+              <AtSign size={13} />
+            </button>
+          )}
+          <div className="spacer" />
+          <button className={`cc-model${menu === "model" ? " on" : ""}`} title="Model and effort" onClick={() => setMenu(menu === "model" ? null : "model")}>
+            {shownModel}
+            {effort && <span className="cc-model-effort">{EFFORT_LABEL[effort]}</span>}
+          </button>
+          <button className={`cc-mode mode-${mode}${menu === "mode" ? " on" : ""}`} title={`${modeInfo.hint} (Shift+Tab to switch)`} onClick={() => setMenu(menu === "mode" ? null : "mode")}>
+            <modeInfo.Icon size={13} /> {modeInfo.label}
+          </button>
+          {busy ? (
+            <button className="cc-send stop" onClick={() => void interrupt()} title="Stop (Esc)">
+              <Square size={11} />
+            </button>
+          ) : (
+            <button className="cc-send" onClick={submit} disabled={!draft.trim()} title="Send (Enter)">
+              <ArrowUp size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A menu above the prompt. The arrow keys go through its rows. */
+function Popover({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    if (!el.contains(document.activeElement)) el.querySelector<HTMLElement>("button.cc-row")?.focus();
+  }, []);
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button.cc-row")];
+    e.preventDefault();
+    rows[rows.indexOf(document.activeElement as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+  };
+  return (
+    <div ref={ref} className={`cc-popover ${className ?? ""}`} onKeyDown={onKeyDown}>
+      {children}
+    </div>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  hint,
+  onClick,
+  right,
+  active,
+  className,
+}: {
+  icon?: ReactNode;
+  label: ReactNode;
+  hint?: ReactNode;
+  onClick?: () => void;
+  right?: ReactNode;
+  active?: boolean;
+  className?: string;
+}) {
+  return (
+    <button className={`cc-row${active ? " active" : ""}${className ? ` ${className}` : ""}`} onClick={onClick}>
+      {icon && <span className="cc-row-icon">{icon}</span>}
+      <span className="cc-row-label">{label}</span>
+      {hint && <span className="cc-row-hint">{hint}</span>}
+      {right && <span className="cc-row-right">{right}</span>}
+    </button>
+  );
+}
+
+async function attachFromComputer(textarea: React.RefObject<HTMLTextAreaElement | null>) {
+  const picked = await openDialog({ multiple: true, title: "Attach files" });
+  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  const root = projectStore.get().root ?? "";
+  for (const p of paths) insertAtCursor(textarea.current, `@${root && isInside(root, p) ? relative(root, p) : p}`);
+}
+
+function AttachMenu({ textarea, close, openMention }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void; openMention: () => void }) {
+  const active = activeFile(editorStore.get());
+  const sel = active ? getSelectionInfo(active) : null;
+  const root = projectStore.get().root ?? "";
+  return (
+    <Popover className="cc-attach">
+      <MenuRow icon={<Upload size={14} />} label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(textarea); }} />
+      <MenuRow icon={<FileCode size={14} />} label="Mention file" hint="From this project" onClick={openMention} />
+      <MenuRow
+        icon={<TextCursorInput size={14} />}
+        label="Mention selection"
+        hint={sel && active ? `${basename(active)} L${sel.startLine}-${sel.endLine}` : "Select code in the editor first"}
+        onClick={() => {
+          if (!sel || !active) return;
+          close();
+          insertAtCursor(textarea.current, `@${relative(root, active)}#L${sel.startLine}-${sel.endLine}`);
+        }}
+      />
+    </Popover>
+  );
+}
+
+function MentionPicker({ textarea, close }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void }) {
+  const [files, setFiles] = useState<string[]>([]);
+  const [q, setQ] = useState("");
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    void ipc.listProjectFiles().then(setFiles).catch(() => setFiles([]));
+  }, []);
+  const results = useMemo(() => {
+    const needle = q.toLowerCase();
+    return files
+      .filter((f) => f.toLowerCase().includes(needle))
+      .sort((a, b) => Number(!basename(a).toLowerCase().startsWith(needle)) - Number(!basename(b).toLowerCase().startsWith(needle)) || a.length - b.length)
+      .slice(0, 40);
+  }, [files, q]);
+  const pick = (f: string) => {
+    close();
+    insertAtCursor(textarea.current, `@${f}`);
+  };
+  const onType = (text: string) => {
+    // Not a file, e.g. "@app.cell is …": back to the prompt with it.
+    if (/\s$/.test(text) && !files.some((f) => f.toLowerCase().includes(text.toLowerCase()))) return pick(text.trim());
+    setQ(text);
+    setIndex(0);
+  };
+  return (
+    <Popover className="cc-palette">
+      <input
+        className="cc-filter"
+        autoFocus
+        placeholder="Mention a file from this project…"
+        value={q}
+        onChange={(e) => onType(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") (e.preventDefault(), setIndex((i) => Math.min(i + 1, results.length - 1)));
+          else if (e.key === "ArrowUp") (e.preventDefault(), setIndex((i) => Math.max(i - 1, 0)));
+          else if (e.key === "Enter") (e.preventDefault(), pick(results[index] ?? q.trim()));
+          else if (e.key === "Escape" && q.trim()) pick(q.trim());
+        }}
+      />
+      <div className="cc-palette-list">
+        {results.map((f, i) => (
+          <MenuRow key={f} icon={<FileCode size={13} />} label={basename(f)} hint={f} active={i === index} onClick={() => pick(f)} />
+        ))}
+        {!results.length && <div className="cc-empty-row">No matching files</div>}
+      </div>
+    </Popover>
+  );
+}
+
+function CommandPalette({ textarea, close, openMention }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void; openMention: () => void }) {
+  const [q, setQ] = useState("");
+  const saveBeforeSend = useStore(claudeStore, (s) => s.saveBeforeSend);
+  const useUserMcp = useStore(claudeStore, (s) => s.useUserMcp);
+  const info = useStore(claudeStore, (s) => s.info);
+  const sessionId = useStore(claudeStore, (s) => s.sessionId);
+  const account = useStore(authStore, (s) => s.account);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const history = useMemo(() => listHistory().filter((h) => !h.archived), []);
+  const match = (...texts: string[]) => !q || texts.some((t) => t.toLowerCase().includes(q.toLowerCase()));
+
+  const sections: { title: string; rows: ReactNode[] }[] = [
+    {
+      title: "Context",
+      rows: [
+        match("attach file computer") && <MenuRow key="attach" label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(textarea); }} />,
+        match("mention file project") && <MenuRow key="mention" label="Mention file from this project" onClick={openMention} />,
+      ],
+    },
+    {
+      title: "Session",
+      rows: [
+        match("clear session new") && <MenuRow key="clear" label="Clear session" hint="Start a new session" onClick={() => { close(); void newChat(); }} />,
+        match("history resume previous") && (
+          <MenuRow key="history" label="Resume previous" hint={`${history.length} saved`} onClick={() => setShowHistory(!showHistory)} />
+        ),
+        ...(showHistory
+          ? history.map((h) => (
+              <MenuRow
+                key={h.id}
+                label={<span className="cc-indent cc-ellipsis">{h.title}</span>}
+                hint={new Date(h.at).toLocaleDateString([], { month: "short", day: "numeric" })}
+                onClick={() => {
+                  close();
+                  void openConversation(h.id);
+                }}
+              />
+            ))
+          : []),
+        match("export session copy transcript") && (
+          <MenuRow
+            key="export"
+            label="Export session"
+            hint="Copy as Markdown"
+            onClick={() => {
+              close();
+              void navigator.clipboard.writeText(exportTranscript()).then(() => notify("success", "Conversation copied as Markdown"));
+            }}
+          />
+        ),
+        match("restart session") && <MenuRow key="restart" label="Restart session" hint="Stop and resume on the next message" onClick={() => { close(); void restartSession(); }} />,
+        info?.cliPath && match("terminal continue cli") && (
+          <MenuRow key="term" label="Continue in terminal" hint="Claude Code CLI" onClick={() => { close(); void runInTerminal(sessionId ? `claude --resume ${sessionId}` : "claude", { newSession: true, title: "claude" }); }} />
+        ),
+      ],
+    },
+    {
+      title: "Settings",
+      rows: [
+        match("mcp servers connectors tools") && (
+          <MenuRow key="mcp" label="Use my MCP servers and connectors" hint="Slower startup" right={useUserMcp ? <Check size={13} /> : null} onClick={() => setUseUserMcp(!useUserMcp)} />
+        ),
+        match("save files before sending") && (
+          <MenuRow key="save" label="Save open files before sending" right={saveBeforeSend ? <Check size={13} /> : null} onClick={() => setSaveBeforeSend(!saveBeforeSend)} />
+        ),
+      ],
+    },
+    {
+      title: "Account",
+      rows: [
+        match("login sign in switch account") && (
+          <MenuRow key="login" label={account ? "Switch account" : "Sign in"} hint={account ? planLabel(account) : "With your Anthropic account"} onClick={() => { close(); openSignIn(); }} />
+        ),
+        canSignOut(account) && match("logout sign out account") && (
+          <MenuRow key="logout" label="Sign out" hint="Everywhere on this Mac" onClick={() => { close(); void signOut(); }} />
+        ),
+      ],
+    },
+  ];
+
+  return (
+    <Popover className="cc-palette">
+      <input
+        className="cc-filter"
+        autoFocus
+        placeholder="Filter commands…"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && q.trim()) (e.preventDefault(), listRef.current?.querySelector<HTMLButtonElement>(".cc-row")?.click());
+        }}
+      />
+      <div className="cc-palette-list" ref={listRef}>
+        {sections.map((sec) => {
+          const rows = sec.rows.filter(Boolean);
+          if (!rows.length) return null;
+          return (
+            <div key={sec.title} className="cc-section">
+              <div className="cc-section-title">{sec.title}</div>
+              {rows}
+            </div>
+          );
+        })}
+      </div>
+    </Popover>
+  );
+}
+
+function ModelMenu() {
+  const model = useStore(claudeStore, (s) => s.model);
+  const effort = useStore(claudeStore, (s) => s.effort);
+  return (
+    <Popover className="cc-model-menu">
+      <div className="cc-section-title">Model</div>
+      {MODELS.map((m) => (
+        <MenuRow key={m.id || "default"} label={m.label} hint={m.id ? undefined : "Your Claude Code default"} right={m.id === model ? <Check size={14} /> : null} onClick={() => void setModel(m.id)} />
+      ))}
+      <div className="cc-section-title cc-divider">Effort</div>
+      <div className="cc-row static">
+        <span className="cc-row-label">{EFFORT_LABEL[effort]}</span>
+        <span className="cc-row-right">
+          <span className="cc-effort" role="radiogroup" aria-label="Effort">
+            {EFFORTS.map((e, i) => (
+              <button
+                key={e}
+                className={`cc-effort-dot${effort && EFFORTS.indexOf(effort) >= i ? " on" : ""}${effort === e ? " current" : ""}`}
+                title={EFFORT_LABEL[e]}
+                onClick={() => setEffort(e)}
+              />
+            ))}
+          </span>
+        </span>
+      </div>
+    </Popover>
+  );
+}
+
+function ModeMenu({ close }: { close: () => void }) {
+  const mode = useStore(claudeStore, (s) => s.permissionMode);
+  return (
+    <Popover className="cc-modes">
+      <div className="cc-section-title row">
+        Mode
+        <span className="spacer" />
+        <span className="cc-kbd-hint">
+          <kbd>Shift</kbd> <kbd>Tab</kbd> to switch
+        </span>
+      </div>
+      {MODES.map((m) => (
+        <MenuRow
+          key={m.id}
+          className={m.id === "bypassPermissions" ? "cc-row-danger" : undefined}
+          icon={<m.Icon size={16} />}
+          label={
+            <span className="cc-mode-text">
+              <span>{m.label}</span>
+              <span className="cc-mode-hint">{m.hint}</span>
+            </span>
+          }
+          right={m.id === mode ? <Check size={15} /> : null}
+          onClick={() => {
+            void setPermissionMode(m.id);
+            close();
+          }}
+        />
+      ))}
+    </Popover>
+  );
+}

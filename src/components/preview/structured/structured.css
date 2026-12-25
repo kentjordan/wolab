@@ -1,0 +1,60 @@
+/* JSON and XML viewers. */
+
+.xv-doc {
+  color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 11.5px;
+}
+
+.xv-punct {
+  color: var(--text-faint);
+}
+
+.xv-tag {
+  color: #e0af68;
+}
+
+.xv-attr {
+  color: #9cc4ff;
+}
+
+.xv-value {
+  color: #a8d08d;
+}
+
+.xv-text {
+  color: var(--text);
+}
+
+.xv-comment {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.xv-cdata {
+  color: #7dcfff;
+}
+
+.xv-pi {
+  color: #c099ff;
+}
+
+:root[data-theme="light"] .xv-tag {
+  color: #a16207;
+}
+
+:root[data-theme="light"] .xv-attr {
+  color: #1d5fb8;
+}
+
+:root[data-theme="light"] .xv-value {
+  color: #3f7d3a;
+}
+
+:root[data-theme="light"] .xv-cdata {
+  color: #0e7490;
+}
+
+:root[data-theme="light"] .xv-pi {
+  color: #7c3aed;
+}

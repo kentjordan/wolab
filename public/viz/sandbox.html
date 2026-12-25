@@ -1,0 +1,155 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>visualization</title>
+    <!--
+      Sandboxed visualization renderer. Loaded in an <iframe sandbox="allow-scripts">
+      (opaque origin: no access to the app, its storage, or its native IPC).
+      The parent posts {type:"render", spec, theme}; this page replies with
+      {type:"ready"}, {type:"size", height}, {type:"rendered"} or {type:"error"}.
+    -->
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; color: #dcdee6; }
+      body.light { color: #24262c; }
+      #root { width: 100vw; }
+      body.fill #root { height: 100vh; }
+      .error { padding: 12px; color: #ef6b6b; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+      .vega-embed { width: 100%; }
+      .vega-embed summary { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        var root = document.getElementById("root");
+        var libsBase = new URL("libs/", location.href).href;
+        var loaded = {};
+        var vegaView = null;
+        var current = null;
+
+        function post(msg) {
+          parent.postMessage(Object.assign({ __adeViz: true }, msg), "*");
+        }
+
+        function load(name) {
+          if (loaded[name]) return loaded[name];
+          loaded[name] = new Promise(function (resolve, reject) {
+            var s = document.createElement("script");
+            s.src = libsBase + name;
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error("Could not load " + name)); };
+            document.head.appendChild(s);
+          });
+          return loaded[name];
+        }
+
+        function reportSize() {
+          var h = Math.ceil(root.getBoundingClientRect().height);
+          if (h > 0) post({ type: "size", height: h });
+        }
+        new ResizeObserver(reportSize).observe(root);
+
+        function axisKeys(layout) {
+          return Object.keys(layout).filter(function (k) { return /^(x|y)axis\d*$/.test(k); }).concat(["xaxis", "yaxis"]);
+        }
+
+        function themedPlotlyLayout(layout, theme, fill) {
+          var out = Object.assign({}, layout);
+          out.uirevision = out.uirevision != null ? out.uirevision : "ade";
+          out.autosize = true;
+          if (fill) { delete out.width; delete out.height; }
+          if (theme.mode === "dark" && theme.adapt) {
+            out.paper_bgcolor = "rgba(0,0,0,0)";
+            out.plot_bgcolor = "rgba(0,0,0,0)";
+            out.font = Object.assign({}, out.font, { color: "#d9dbe3" });
+            axisKeys(out).forEach(function (k) {
+              out[k] = Object.assign({ gridcolor: "#2c2e36", zerolinecolor: "#3a3c46", linecolor: "#3a3c46" }, out[k] || {});
+            });
+            out.legend = Object.assign({ bgcolor: "rgba(0,0,0,0)" }, out.legend || {});
+          }
+          return out;
+        }
+
+        async function renderPlotly(spec, theme, fill) {
+          await load("plotly.min.js");
+          var fig = spec.figure || {};
+          var layout = themedPlotlyLayout(fig.layout || {}, theme, fill);
+          var config = Object.assign({ responsive: true, displaylogo: false, scrollZoom: true }, fig.config || {});
+          var el = document.getElementById("plotly-root");
+          if (!el || current !== "plotly") {
+            root.innerHTML = '<div id="plotly-root"></div>';
+            el = document.getElementById("plotly-root");
+          }
+          el.style.height = fill ? "100vh" : (layout.height || 450) + "px";
+          // Plotly.react keeps zoom/pan/legend/selection state when uirevision is unchanged.
+          await Plotly.react(el, fig.data || [], layout, config);
+          if (!el.__adeBound) {
+            el.__adeBound = true;
+            el.on("plotly_selected", function (ev) {
+              post({ type: "event", name: "selected", data: ev ? { points: (ev.points || []).length } : null });
+            });
+            el.on("plotly_click", function (ev) {
+              var p = ev && ev.points && ev.points[0];
+              post({ type: "event", name: "click", data: p ? { x: p.x, y: p.y, trace: p.curveNumber } : null });
+            });
+          }
+          current = "plotly";
+        }
+
+        async function renderVega(spec, theme, fill) {
+          await load("vega.min.js");
+          await load("vega-lite.min.js");
+          await load("vega-embed.min.js");
+          var previous = null;
+          if (vegaView && current === "vega") {
+            try { previous = vegaView.getState({ data: vega.falsy, signals: vega.truthy, recurse: true }); } catch (e) { previous = null; }
+          }
+          var s = JSON.parse(JSON.stringify(spec.spec));
+          if (fill) { s.width = "container"; s.height = "container"; s.autosize = { type: "fit", contains: "padding" }; }
+          if (theme.mode === "dark" && theme.adapt) s.background = "transparent";
+          root.innerHTML = '<div id="vega-root" style="width:100%;' + (fill ? 'height:100vh;' : '') + '"></div>';
+          var result = await vegaEmbed("#vega-root", s, {
+            theme: theme.mode === "dark" && theme.adapt ? "dark" : undefined,
+            actions: { export: true, source: false, compiled: false, editor: false },
+            renderer: "svg",
+          });
+          vegaView = result.view;
+          if (previous) { try { vegaView.setState(previous); } catch (e) { /* incompatible state after an update */ } }
+          current = "vega";
+        }
+
+        async function render(msg) {
+          var spec = msg.spec;
+          var theme = msg.theme || { mode: "dark", adapt: true };
+          var fill = !!msg.fill;
+          document.body.classList.toggle("light", theme.mode === "light");
+          document.body.classList.toggle("fill", fill);
+          try {
+            if (spec.kind === "plotly") await renderPlotly(spec, theme, fill);
+            else if (spec.kind === "vega") await renderVega(spec, theme, fill);
+            else throw new Error("Unsupported visualization kind: " + spec.kind);
+            post({ type: "rendered" });
+            reportSize();
+          } catch (err) {
+            current = null;
+            root.innerHTML = '<div class="error"></div>';
+            root.firstChild.textContent = String((err && err.message) || err);
+            post({ type: "error", message: String((err && err.message) || err) });
+            reportSize();
+          }
+        }
+
+        var queue = Promise.resolve();
+        window.addEventListener("message", function (e) {
+          if (e.source !== parent || !e.data || e.data.type !== "render") return;
+          queue = queue.then(function () { return render(e.data); });
+        });
+        post({ type: "ready" });
+      })();
+    </script>
+  </body>
+</html>

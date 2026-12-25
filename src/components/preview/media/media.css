@@ -1,0 +1,125 @@
+/* Video and audio viewers. */
+
+.mv-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #000;
+  outline: none;
+}
+
+:root[data-theme="light"] .mv-stage {
+  background: #1b1c20;
+}
+
+.pv-fs-overlay .mv-stage,
+.pv-fs-native .mv-stage {
+  padding: 0;
+}
+
+.mv-video {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  background: #000;
+  border-radius: 4px;
+  outline: none;
+}
+
+.mv-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--bg-editor);
+}
+
+.mv-loading {
+  position: absolute;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+/* Audio */
+.av-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  outline: none;
+}
+
+.av-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px 26px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+}
+
+.av-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.av-art {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--claude) 14%, transparent));
+}
+
+.av-art.playing svg {
+  animation: av-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes av-pulse {
+  50% {
+    transform: scaleY(0.7);
+  }
+}
+
+.av-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.av-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.av-audio {
+  width: 100%;
+  outline: none;
+}
+
+.av-error {
+  font-size: 12px;
+  color: var(--danger);
+}

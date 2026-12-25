@@ -1,0 +1,151 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { countLines, todosFrom, type Todo, type ToolInput } from "../../lib/claudeTools";
+import { formatShell, HighlightedCode, languageForFile, useColorizedLines } from "../common/Code";
+import { Markdown } from "../common/Markdown";
+import { CircleCheck, CircleDashed, LoaderCircle } from "../icons";
+
+/** Re-render every `ms` while `enabled` (for elapsed timers). */
+export function useNow(enabled: boolean, ms = 1000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!enabled) return;
+    const id = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(id);
+  }, [enabled, ms]);
+  return now;
+}
+
+export function formatDuration(ms: number) {
+  if (ms < 1000) return `${ms}ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)}s`;
+  return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+}
+
+/** A running timer: "42s", "3m 05s", "1h 12m". */
+export function formatElapsed(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
+}
+
+function str(v: unknown) {
+  return typeof v === "string" ? v : "";
+}
+
+/** One side of an edit, highlighted, with diff markers. */
+function DiffSide({ text, kind, language }: { text: string; kind: "add" | "del"; language: string | null }) {
+  const html = useColorizedLines(text, language);
+  const lines = text.split("\n").slice(0, Math.max(1, countLines(text)));
+  return (
+    <>
+      {lines.map((l, i) => (
+        <div key={i} className={`diff-line ${kind}`}>
+          <span className="hl-ln">{i + 1}</span>
+          <span className="diff-sign">{kind === "add" ? "+" : "−"}</span>
+          {html?.[i] !== undefined ? <span dangerouslySetInnerHTML={{ __html: html[i] || " " }} /> : l || " "}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Highlighted diff preview for Edit/MultiEdit/Write inputs. */
+export function EditDiff({ name, input }: { name: string; input: ToolInput }) {
+  const language = name === "NotebookEdit" ? (input.cell_type === "markdown" ? "markdown" : "python") : languageForFile(str(input.file_path));
+  if (name === "NotebookEdit" && input.edit_mode === "delete") return <CodeBox>Deletes this cell.</CodeBox>;
+  if (name === "Write" || name === "NotebookEdit") {
+    const content = str(name === "Write" ? input.content : input.new_source);
+    const total = countLines(content);
+    return (
+      <div className="diff-block">
+        <DiffSide text={content.split("\n").slice(0, 120).join("\n")} kind="add" language={language} />
+        {total > 120 && <div className="diff-more">… {total - 120} more lines</div>}
+      </div>
+    );
+  }
+  const edits: { old_string?: string; new_string?: string }[] =
+    name === "MultiEdit" && Array.isArray(input.edits) ? (input.edits as { old_string?: string; new_string?: string }[]) : [input as { old_string?: string; new_string?: string }];
+  return (
+    <div className="diff-block">
+      {edits.map((e, idx) => (
+        <div key={idx} className="diff-hunk">
+          {str(e.old_string) && <DiffSide text={str(e.old_string)} kind="del" language={language} />}
+          <DiffSide text={str(e.new_string)} kind="add" language={language} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function diffStat(name: string, input: ToolInput): { add: number; del: number } | null {
+  if (name === "Write") return { add: countLines(str(input.content)), del: 0 };
+  if (name === "Edit") return { add: countLines(str(input.new_string)), del: countLines(str(input.old_string)) };
+  if (name === "NotebookEdit" && input.edit_mode !== "delete") return { add: countLines(str(input.new_source)), del: 0 };
+  if (name === "MultiEdit" && Array.isArray(input.edits)) {
+    let add = 0;
+    let del = 0;
+    for (const e of input.edits as { old_string?: string; new_string?: string }[]) {
+      add += countLines(str(e.new_string));
+      del += countLines(str(e.old_string));
+    }
+    return { add, del };
+  }
+  return null;
+}
+
+export function TodoList({ todos }: { todos: Todo[] }) {
+  return (
+    <ul className="todo-list">
+      {todos.map((t, i) => (
+        <li key={i} className={`todo ${t.status}`}>
+          {t.status === "completed" ? (
+            <CircleCheck size={13} />
+          ) : t.status === "in_progress" ? (
+            <LoaderCircle size={13} className="spin" />
+          ) : (
+            <CircleDashed size={13} />
+          )}
+          <span>{t.status === "in_progress" && t.activeForm ? t.activeForm : t.content}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TodoFromInput({ input }: { input: ToolInput }) {
+  return <TodoList todos={todosFrom(input)} />;
+}
+
+export function CodeBox({ children, className }: { children: ReactNode; className?: string }) {
+  return <pre className={`code-box ${className ?? ""}`}>{children}</pre>;
+}
+
+/** Tool-specific body shown when a tool card (or permission prompt) is expanded. */
+export function ToolInputView({ name, input }: { name: string; input: ToolInput }) {
+  switch (name) {
+    case "Bash":
+      return <HighlightedCode code={formatShell(str(input.command))} language="shell" className="cmd" />;
+    case "Edit":
+    case "MultiEdit":
+    case "Write":
+    case "NotebookEdit":
+      return <EditDiff name={name} input={input} />;
+    case "ExitPlanMode":
+      return (
+        <div className="plan-body">
+          <Markdown text={str(input.plan)} />
+        </div>
+      );
+    case "TodoWrite":
+      return <TodoFromInput input={input} />;
+    case "Read":
+      return null;
+    case "Task":
+    case "Agent":
+      return <CodeBox>{str(input.prompt)}</CodeBox>;
+    default:
+      return Object.keys(input).length ? <HighlightedCode code={JSON.stringify(input, null, 2)} language="json" /> : null;
+  }
+}

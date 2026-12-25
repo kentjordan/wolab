@@ -1,0 +1,209 @@
+// Typed wrappers around the Rust backend commands (src-tauri/src/*.rs).
+import { Channel, invoke } from "@tauri-apps/api/core";
+
+export interface ProjectInfo {
+  root: string;
+  name: string;
+}
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  isSymlink: boolean;
+  hidden: boolean;
+  ignored: boolean;
+  size: number;
+  mtimeMs: number;
+}
+
+export interface FileContent {
+  content: string;
+  mtimeMs: number;
+  size: number;
+}
+
+export interface FileStat {
+  exists: boolean;
+  isDir: boolean;
+  mtimeMs: number;
+  size: number;
+}
+
+export interface Launcher {
+  program: string;
+  args: string[];
+  source: "venv" | "path" | "uvx";
+}
+
+export interface PythonEnvInfo {
+  venv: string | null;
+  python: string | null;
+  pythonVersion: string | null;
+  marimo: Launcher | null;
+  marimoVersion: string | null;
+  /** ipykernel in the project's Python (needed for Jupyter notebooks). */
+  ipykernelVersion: string | null;
+  uv: string | null;
+}
+
+/** A notebook file of the project. */
+export interface NotebookFile {
+  path: string;
+  kind: "jupyter" | "marimo";
+}
+
+export interface MarimoInfo {
+  url: string;
+  port: number;
+  token: string;
+  tokenFile: string;
+  root: string;
+  launcher: string;
+  source: string;
+  pid: number;
+  generation: number;
+}
+
+/** How the Claude Code Python SDK sidecar is launched. */
+export interface ClaudeInfo {
+  /** "uv" (installs claude-agent-sdk on demand) or "python" (SDK already installed). */
+  runtime: "uv" | "python" | null;
+  runtimePath: string | null;
+  /** `claude` CLI on PATH, if any (used for "open in terminal"). */
+  cliPath: string | null;
+}
+
+export interface ClaudeStartOptions {
+  /** The project folder; refused if another project is open by then. */
+  root?: string;
+  model?: string;
+  permissionMode?: string;
+  resume?: string;
+  appendSystemPrompt?: string;
+  effort?: string;
+  useUserMcp?: boolean;
+}
+
+/** Claude Code's own `claude auth` commands. */
+export type ClaudeAuthAction = "status" | "login-claudeai" | "login-console" | "logout";
+
+export type PtyEvent = { type: "data"; data: string } | { type: "exit"; code: number | null };
+
+export type ClaudeEvent =
+  | { type: "stdout"; line: string }
+  | { type: "stderr"; line: string }
+  | { type: "exit"; code: number | null };
+
+export type MarimoStreamEvent =
+  | { type: "event"; event: string; id: string | null; data: any }
+  | { type: "closed"; error: string | null };
+
+/** Batched filesystem changes emitted by the project watcher. */
+export interface FsChangeBatch {
+  root: string;
+  paths: string[];
+}
+
+export type ProjectTemplate = "empty" | "notebook" | "jupyter" | "python";
+
+export type SetupEvent =
+  | { kind: "step"; id: string; label: string }
+  | { kind: "stepDone"; id: string }
+  | { kind: "log"; line: string };
+
+export interface CreatedProject {
+  root: string;
+  /** The folder was created but its environment setup failed. */
+  setupError: string | null;
+}
+
+export interface TemplateTools {
+  uv: string | null;
+  python: string | null;
+  defaultParent: string | null;
+}
+
+export type JupyterHostEvent =
+  | { type: "line"; line: string }
+  | { type: "stderr"; line: string }
+  | { type: "exit"; code: number | null };
+
+export const ipc = {
+  openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
+  closeProject: () => invoke<void>("close_project"),
+  jupyterStart: (onEvent: Channel<JupyterHostEvent>) => invoke<string>("jupyter_start", { onEvent }),
+  jupyterSend: (message: string) => invoke<void>("jupyter_send", { message }),
+  jupyterStop: () => invoke<void>("jupyter_stop"),
+  projectTemplateTools: () => invoke<TemplateTools>("project_template_tools"),
+  suggestProjectName: (parent: string, base: string) => invoke<string>("suggest_project_name", { parent, base }),
+  createProject: (parent: string, name: string, template: ProjectTemplate, onEvent: Channel<SetupEvent>) =>
+    invoke<CreatedProject>("create_project", { parent, name, template, onEvent }),
+  /** Stop sessions/terminals left behind by a previous page load. */
+  frontendReset: () => invoke<void>("frontend_reset"),
+
+  listDir: (path: string) => invoke<DirEntry[]>("list_dir", { path }),
+  readTextFile: (path: string) => invoke<FileContent>("read_text_file", { path }),
+  writeTextFile: (path: string, content: string, expectedMtimeMs?: number, force?: boolean) =>
+    invoke<FileStat>("write_text_file", { path, content, expectedMtimeMs, force }),
+  stat: (path: string) => invoke<FileStat>("stat", { path }),
+  createFile: (path: string, content?: string) => invoke<FileStat>("create_file", { path, content }),
+  createDir: (path: string) => invoke<void>("create_dir", { path }),
+  renamePath: (from: string, to: string) => invoke<void>("rename_path", { from, to }),
+  deletePath: (path: string, permanent = false) => invoke<void>("delete_path", { path, permanent }),
+  listProjectFiles: () => invoke<string[]>("list_project_files"),
+  listNotebooks: () => invoke<NotebookFile[]>("list_notebooks"),
+  /** Raw bytes of part of a file (max 8 MB per call). */
+  readFileRange: (path: string, offset: number, length: number) =>
+    invoke<ArrayBuffer>("read_file_range", { path, offset, length }),
+  /** Convert a document (legacy Word/RTF/PowerPoint) into a cached HTML or PDF copy. */
+  convertDocument: (path: string, to: "html" | "pdf") => invoke<string>("convert_document", { path, to }),
+
+  ptySpawn: (opts: { cwd?: string; cols: number; rows: number; command?: string }, onEvent: Channel<PtyEvent>) =>
+    invoke<number>("pty_spawn", { ...opts, onEvent }),
+  ptyWrite: (id: number, data: string) => invoke<void>("pty_write", { id, data }),
+  ptyResize: (id: number, cols: number, rows: number) => invoke<void>("pty_resize", { id, cols, rows }),
+  ptyKill: (id: number) => invoke<void>("pty_kill", { id }),
+
+  pythonEnvInfo: () => invoke<PythonEnvInfo>("python_env_info"),
+  /** The project's interpreter: its .venv, else a Python on PATH. */
+  projectPython: () => invoke<string | null>("project_python"),
+  /** Install packages into the project's .venv, creating it when there is none. */
+  pythonSetup: (packages: string[], onEvent: Channel<SetupEvent>) => invoke<void>("python_setup", { packages, onEvent }),
+  formatPython: (path: string, content: string) => invoke<string>("format_python", { path, content }),
+
+  marimoStart: (restart = false, theme: "dark" | "light" = "dark") =>
+    invoke<MarimoInfo>("marimo_start", { restart, theme }),
+  marimoStop: () => invoke<void>("marimo_stop"),
+  marimoStatus: () => invoke<MarimoInfo | null>("marimo_status"),
+  marimoLog: () => invoke<string[]>("marimo_log"),
+  /** Notebook ids (per server run) for the project's marimo files; `path` is project-relative. */
+  marimoCatalog: () => invoke<{ id: string; path: string }[]>("marimo_catalog"),
+  /** Call a marimo host-API notebook operation (path relative to /api/marimo/v1). */
+  marimoApi: <T = unknown>(method: string, path: string, body?: unknown, idempotencyKey?: string) =>
+    invoke<{ status: number; body: T }>("marimo_api", { method, path, body, idempotencyKey }),
+  marimoEventsOpen: (notebookId: string, cursor: string | null, onEvent: Channel<MarimoStreamEvent>) =>
+    invoke<number>("marimo_events_open", { notebookId, cursor, onEvent }),
+  marimoEventsClose: (id: number) => invoke<void>("marimo_events_close", { id }),
+
+  claudeInfo: () => invoke<ClaudeInfo>("claude_info"),
+  claudeStart: (options: ClaudeStartOptions, onEvent: Channel<ClaudeEvent>) =>
+    invoke<string>("claude_start", { options, onEvent }),
+  /** Runs like a session: `claudeSend` passes the pasted code on, `claudeStop` cancels. */
+  claudeAuth: (action: ClaudeAuthAction, onEvent: Channel<ClaudeEvent>) => invoke<string>("claude_auth", { action, onEvent }),
+  claudeSend: (id: string, message: unknown) => invoke<void>("claude_send", { id, message: JSON.stringify(message) }),
+  claudeStop: (id: string) => invoke<void>("claude_stop", { id }),
+};
+
+export { Channel };
+
+/** Normalise an invoke rejection into a message string. */
+export function errorMessage(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err instanceof Error) return err.message;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+}

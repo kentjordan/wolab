@@ -1,0 +1,163 @@
+import { useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useStore } from "./lib/store";
+import { closeTab, editorStore, saveAll, saveFile, setActive } from "./state/editor";
+import { projectStore, setInlineEdit } from "./state/project";
+import { setDashboard, setPanel, togglePanel, uiStore } from "./state/ui";
+import { pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
+import { authStore } from "./state/auth";
+import { closeAllViz } from "./state/viz";
+import { busyConversations, closeSignIn } from "./state/claude";
+import { ActivityBar, StatusBar, TitleBar } from "./components/Chrome";
+import { Dashboard } from "./components/claude/Dashboard";
+import { SignInDialog } from "./components/claude/SignIn";
+import { ConnectServerDialog } from "./components/notebooks/ConnectServer";
+import { focusComposer } from "./components/claude/focus";
+import { NewProjectDialog, Welcome } from "./components/Welcome";
+import { jupyterHasPendingSaves } from "./state/jupyter";
+import { closeNewProject, newProjectStore } from "./state/newProject";
+import { DiffView } from "./components/editor/DiffView";
+import { Workbench } from "./components/Layout";
+import { VizDock, VizWindows } from "./components/viz/VizWindows";
+import { Guard } from "./components/common/Guard";
+import { ContextMenu, Dialog, Toasts } from "./components/common/Overlays";
+import { QuickOpen, openQuickOpen } from "./components/QuickOpen";
+
+export default function App() {
+  const root = useStore(projectStore, (s) => s.root);
+  const theme = useStore(uiStore, (s) => s.theme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    void restoreLastProject();
+  }, []);
+
+  useGlobalShortcuts();
+  useQuitGuard();
+
+  return (
+    <div className="app">
+      <TitleBar />
+      <div className="workbench">
+        <ActivityBar />
+        {root ? <Workbench /> : <Welcome />}
+      </div>
+      {root && <VizDock />}
+      <StatusBar />
+      {root && (
+        <Guard what="A chart window" place="overlay" onClose={closeAllViz}>
+          <VizWindows />
+        </Guard>
+      )}
+      <Guard what="A dialog" place="overlay" onClose={closeDialogs}>
+        <QuickOpen />
+        <DiffView />
+        <Dashboard />
+        <NewProjectDialog />
+        <ConnectServerDialog />
+        <SignInDialog />
+        <Dialog />
+        <ContextMenu />
+        <Toasts />
+      </Guard>
+    </div>
+  );
+}
+
+/** After an error in one of them. */
+function closeDialogs() {
+  uiStore.get().dialog?.resolve({ button: null });
+  uiStore.set({ quickOpen: false, diff: null, dashboard: false, connectJupyter: false, contextMenu: null, toasts: [] });
+  closeNewProject();
+  closeSignIn();
+}
+
+const MAC = navigator.platform.startsWith("Mac");
+
+function useGlobalShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // On a Mac, Ctrl belongs to the shell (Ctrl+W, Ctrl+P, …) and to moving the cursor.
+      const mod = MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey;
+      const key = e.key.toLowerCase();
+      const stop = () => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      if (uiStore.get().dialog || uiStore.get().connectJupyter || authStore.get().dialog || newProjectStore.get().template) return;
+
+      if (mod && e.altKey) {
+        // With Option, `key` is a special character.
+        if (e.code !== "KeyS") return;
+        stop();
+        void saveAll();
+      } else if (mod && key === "s" && !e.shiftKey) {
+        stop();
+        const active = editorStore.get().active;
+        if (active) void saveFile(active);
+      } else if (mod && key === "p") {
+        stop();
+        openQuickOpen(e.shiftKey);
+      } else if (mod && key === "o" && !e.shiftKey) {
+        stop();
+        void pickAndOpenProject();
+      } else if (mod && key === "b" && !e.shiftKey) {
+        stop();
+        togglePanel("explorer");
+      } else if ((mod && key === "j") || (e.ctrlKey && e.key === "`")) {
+        stop();
+        togglePanel("terminal");
+      } else if (mod && key === "i" && !e.shiftKey) {
+        stop();
+        setDashboard(false);
+        setPanel("claude", true);
+        focusComposer();
+      } else if (mod && key === "d" && e.shiftKey) {
+        stop();
+        setDashboard(!uiStore.get().dashboard);
+      } else if (mod && key === "w" && !e.shiftKey) {
+        stop();
+        const active = editorStore.get().active;
+        if (active) void closeTab(active);
+      } else if (mod && e.shiftKey && (e.key === "]" || e.key === "[" || e.key === "}" || e.key === "{")) {
+        stop();
+        cycleTab(e.key === "]" || e.key === "}" ? 1 : -1);
+      } else if (e.ctrlKey && e.key === "Tab") {
+        stop();
+        cycleTab(e.shiftKey ? -1 : 1);
+      } else if (e.key === "Escape" && projectStore.get().inlineEdit) {
+        setInlineEdit(null);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+
+function cycleTab(delta: number) {
+  const { tabs, active } = editorStore.get();
+  if (!tabs.length) return;
+  const i = tabs.findIndex((t) => t.path === active);
+  setActive(tabs[(i + delta + tabs.length) % tabs.length].path);
+}
+
+/** Ask about unsaved changes before the window closes or the app quits. */
+function useQuitGuard() {
+  useEffect(() => {
+    const win = getCurrentWindow();
+    const unlistenClose = win.onCloseRequested(async (event) => {
+      if (!editorStore.get().tabs.some((t) => t.dirty) && !jupyterHasPendingSaves() && !busyConversations().length) return;
+      event.preventDefault();
+      await quitApp();
+    });
+    const unlistenQuit = listen("quit-requested", () => void quitApp());
+    return () => {
+      void unlistenClose.then((f) => f());
+      void unlistenQuit.then((f) => f());
+    };
+  }, []);
+}

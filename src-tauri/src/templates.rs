@@ -1,0 +1,344 @@
+//! New projects from templates: an empty folder, a marimo notebook project or
+//! a Python project, each with its own virtual environment where it applies.
+//!
+//! Setup output (uv / venv / pip) is streamed to the UI line by line.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
+
+use crate::env;
+use crate::setup::{SetupEvent, run_step};
+
+/// marimo version written into new notebooks (marimo updates it on save).
+const MARIMO_VERSION: &str = "0.26.1";
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum Template {
+    Empty,
+    Notebook,
+    Jupyter,
+    Python,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Created {
+    root: String,
+    /// The folder exists but setting up its environment failed.
+    setup_error: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateTools {
+    uv: Option<String>,
+    python: Option<String>,
+    default_parent: Option<String>,
+}
+
+/// Which tools a new project's environment will be built with.
+#[tauri::command]
+pub fn project_template_tools() -> TemplateTools {
+    let home = env::home_dir();
+    let default_parent = home.as_ref().map(|h| {
+        let docs = h.join("Documents");
+        if docs.is_dir() { docs } else { h.clone() }
+    });
+    TemplateTools {
+        uv: env::which("uv").map(|p| p.to_string_lossy().into_owned()),
+        python: python3().map(|p| p.to_string_lossy().into_owned()),
+        default_parent: default_parent.map(|p| p.to_string_lossy().into_owned()),
+    }
+}
+
+/// `base`, or `base-2`, `base-3`… : the first name not taken in `parent`.
+#[tauri::command]
+pub fn suggest_project_name(parent: String, base: String) -> String {
+    let parent = Path::new(&parent);
+    let base = if base.trim().is_empty() {
+        "untitled"
+    } else {
+        base.trim()
+    };
+    if !parent.join(base).exists() {
+        return base.to_owned();
+    }
+    (2..1000)
+        .map(|i| format!("{base}-{i}"))
+        .find(|n| !parent.join(n).exists())
+        .unwrap_or_else(|| format!("{base}-{}", uuid::Uuid::new_v4().simple()))
+}
+
+#[tauri::command]
+pub async fn create_project(
+    parent: String,
+    name: String,
+    template: Template,
+    on_event: Channel<SetupEvent>,
+) -> Result<Created, String> {
+    tauri::async_runtime::spawn_blocking(move || create(&parent, &name, template, &on_event))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn python3() -> Option<PathBuf> {
+    env::which("python3").or_else(|| env::which("python"))
+}
+
+fn validate_name(name: &str) -> Result<&str, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Enter a project name.".into());
+    }
+    if name == "." || name == ".." || name.contains(['/', '\\', '\0', ':']) {
+        return Err("A project name can't contain / \\ or : characters.".into());
+    }
+    if name.chars().count() > 100 {
+        return Err("The project name is too long.".into());
+    }
+    Ok(name)
+}
+
+/// A valid PEP 508 project name derived from the folder name.
+fn package_name(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_matches('-').to_owned();
+    if out.is_empty() {
+        "project".into()
+    } else {
+        out
+    }
+}
+
+fn files_for(template: Template, name: &str) -> Vec<(&'static str, String)> {
+    let gitignore = "\
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+
+# marimo
+__marimo__/
+
+# OS
+.DS_Store
+"
+    .to_owned();
+    let pyproject = |deps: &str| {
+        format!(
+            "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"\"\nrequires-python = \">=3.10\"\ndependencies = [{deps}]\n",
+            package_name(name)
+        )
+    };
+    match template {
+        Template::Empty => vec![],
+        Template::Python => vec![
+            (
+                "main.py",
+                format!(
+                    "def main() -> None:\n    print(\"Hello from {}!\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+                    name.replace('\\', "\\\\").replace('"', "\\\"")
+                ),
+            ),
+            ("pyproject.toml", pyproject("")),
+            (".gitignore", gitignore),
+        ],
+        Template::Jupyter => vec![
+            ("notebook.ipynb", jupyter_notebook(name)),
+            ("pyproject.toml", pyproject("\"ipykernel\"")),
+            (".gitignore", gitignore),
+        ],
+        Template::Notebook => vec![
+            (
+                "notebook.py",
+                format!(
+                    r#"import marimo
+
+__generated_with = "{MARIMO_VERSION}"
+app = marimo.App(width="medium")
+
+
+@app.cell
+def _():
+    import marimo as mo
+    return (mo,)
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    # {title}
+
+    Add cells here, or ask Claude Code to build the analysis with you.
+    """)
+    return
+
+
+if __name__ == "__main__":
+    app.run()
+"#,
+                    title = name.replace("\"\"\"", "")
+                ),
+            ),
+            ("pyproject.toml", pyproject("\"marimo\"")),
+            (".gitignore", gitignore),
+        ],
+    }
+}
+
+/// An nbformat 4.5 notebook with a title cell and an empty code cell.
+fn jupyter_notebook(name: &str) -> String {
+    let id = || uuid::Uuid::new_v4().simple().to_string()[..8].to_owned();
+    let nb = serde_json::json!({
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "id": id(),
+                "metadata": {},
+                "source": [format!("# {name}\n"), "\n", "Run cells with Shift+Enter, or ask Claude Code to build the analysis with you."]
+            },
+            {
+                "cell_type": "code",
+                "execution_count": null,
+                "id": id(),
+                "metadata": {},
+                "outputs": [],
+                "source": []
+            }
+        ],
+        "metadata": {
+            "kernelspec": { "display_name": "Python 3 (ipykernel)", "language": "python", "name": "python3" },
+            "language_info": { "name": "python" }
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5
+    });
+    let mut text = serde_json::to_string_pretty(&nb).unwrap_or_default();
+    text.push('\n');
+    text
+}
+
+fn create(
+    parent: &str,
+    name: &str,
+    template: Template,
+    events: &Channel<SetupEvent>,
+) -> Result<Created, String> {
+    let name = validate_name(name)?;
+    let parent = Path::new(parent);
+    if !parent.is_absolute() || !parent.is_dir() {
+        return Err(format!("{} is not a folder.", parent.display()));
+    }
+    let root = parent.join(name);
+    if root.exists() {
+        return Err(format!(
+            "A file or folder named “{name}” already exists in {}.",
+            parent.display()
+        ));
+    }
+
+    let send = |e: SetupEvent| {
+        let _ = events.send(e);
+    };
+    send(SetupEvent::Step {
+        id: "files".into(),
+        label: "Create project folder".into(),
+    });
+    std::fs::create_dir(&root).map_err(|e| format!("Cannot create {}: {e}", root.display()))?;
+    for (file, content) in files_for(template, name) {
+        std::fs::write(root.join(file), content)
+            .map_err(|e| format!("Cannot write {file}: {e}"))?;
+        send(SetupEvent::Log {
+            line: format!("created {file}"),
+        });
+    }
+    send(SetupEvent::StepDone { id: "files".into() });
+
+    let root = root.canonicalize().unwrap_or(root);
+    let setup_error = match template {
+        Template::Empty => None,
+        _ => setup_env(&root, template, &send).err(),
+    };
+    Ok(Created {
+        root: root.to_string_lossy().into_owned(),
+        setup_error,
+    })
+}
+
+/// Build `.venv` (and install marimo for notebooks): `uv sync` when uv is
+/// available, otherwise `python3 -m venv` and pip.
+fn setup_env(root: &Path, template: Template, send: &dyn Fn(SetupEvent)) -> Result<(), String> {
+    let step = |id: &str, label: &str, program: &Path, args: &[&str]| {
+        run_step(root, send, id, label, program, args)
+    };
+    if let Some(uv) = env::which("uv") {
+        let label = match template {
+            Template::Notebook => "Create .venv and install marimo (uv)",
+            Template::Jupyter => "Create .venv and install ipykernel (uv)",
+            _ => "Create .venv (uv)",
+        };
+        return step("env", label, &uv, &["sync"]);
+    }
+    let python = python3().ok_or("Python 3 was not found. Install Python 3.10+ or uv, then create the environment from the terminal.")?;
+    step(
+        "venv",
+        "Create .venv (python -m venv)",
+        &python,
+        &["-m", "venv", ".venv"],
+    )?;
+    let package = match template {
+        Template::Notebook => Some("marimo"),
+        Template::Jupyter => Some("ipykernel"),
+        _ => None,
+    };
+    if let Some(package) = package {
+        let venv_python = root.join(".venv/bin/python");
+        let label = format!("Install {package} (pip)");
+        step(
+            "install",
+            &label,
+            &venv_python,
+            &[
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                package,
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn package_names_are_valid() {
+        assert_eq!(package_name("My Project"), "my-project");
+        assert_eq!(package_name("BTC/USDT analysis!"), "btc-usdt-analysis");
+        assert_eq!(package_name("…"), "project");
+    }
+
+    #[test]
+    fn names_are_validated() {
+        assert!(validate_name("  ").is_err());
+        assert!(validate_name("a/b").is_err());
+        assert!(validate_name("..").is_err());
+        assert_eq!(validate_name(" demo ").unwrap(), "demo");
+    }
+}

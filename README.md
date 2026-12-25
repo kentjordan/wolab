@@ -1,0 +1,117 @@
+# wolab
+
+A desktop Python IDE (Tauri v2 + React) where you and Claude Code work on the same
+project: a code editor, marimo and Jupyter notebooks, an integrated terminal and a
+Claude Code agent, all operating on the real project files.
+
+## Requirements
+
+- Node.js and the Rust toolchain (for building)
+- Python 3 and [uv](https://docs.astral.sh/uv/). uv runs wolab's three Python helpers in
+  environments of their own. Without it, Jupyter notebooks and data previews don't work,
+  and Claude needs `pip install claude-agent-sdk`.
+- For marimo notebooks: [marimo](https://marimo.io) in the project's `.venv`, on
+  `PATH`, or fetched with `uvx`
+- For Jupyter notebooks: `ipykernel` in the project's `.venv` (wolab offers to
+  install it). The Jupyter server itself comes with wolab.
+- An Anthropic account for Claude Code. Sign in from the Claude panel; a sign-in
+  made with `claude` in a terminal counts too, and signing out signs out both.
+  wolab only runs Claude Code's own `claude auth` commands and never sees the
+  credentials. The agent runs on the **Claude Code Python SDK** (`claude-agent-sdk`).
+
+## Development
+
+```sh
+npm install
+npm run tauri dev            # run the app
+npm run build                # type-check + frontend build
+cd src-tauri && cargo clippy && cargo test
+```
+
+`npm run tauri build -- --bundles app` makes `src-tauri/target/release/bundle/macos/wolab.app`.
+
+The development build and the bundled app keep separate settings and chat lists,
+because macOS stores a web view's data per app.
+
+- **Python helpers.** `src-tauri/resources/*.py` are compiled into the app. Each has a
+  lock file, so starting one never looks for new releases. `npm run lock:sidecars`
+  updates them (and with them the Claude Code version); rebuild afterwards.
+- **Icon.** The source is `public/wolab.svg`. Export it as a 1024 px PNG and run
+  `npx tauri icon <file>.png`.
+
+## Architecture
+
+```
+src/                          React frontend
+  state/                      stores: project, editor tabs, conversations, sign-in, notebooks, terminal, ui
+  lib/                        IPC types, notebook format, matching and merging of cells, diffs
+  components/
+    Welcome.tsx               start screen: templates, recent projects, sign-in
+    explorer/                 project tree (create/rename/move/delete, dirty + agent badges)
+    editor/                   Monaco code editor, tabs, conflict bar, diff view
+    notebook/                 notebook view for marimo (.py) and Jupyter (.ipynb)
+    notebooks/                Notebooks panel: servers, kernels, connecting to a Jupyter server
+    viz/                      sandboxed chart renderer, in-app visualization windows
+    preview/                  file preview registry + viewers (data, documents, images, media, code)
+    claude/                   Claude panel (chat, approvals, questions, plans, sign-in), dashboard
+    terminal/                 xterm.js terminals
+src-tauri/src/                Rust backend
+  fs_ops.rs, watcher.rs       project-scoped file commands; recursive watcher -> `fs-changed`
+  pty.rs                      PTY shells (portable-pty) streamed over Tauri channels
+  marimo.rs, http.rs          one marimo server per project + proxy to its host API
+  jupyter.rs, data.rs         sidecars for Jupyter and for data files (JSON lines)
+  claude.rs                   Claude sessions and `claude auth` (process + JSON lines)
+  python.rs, setup.rs         finding interpreters, creating environments, installing packages
+  templates.rs                new projects
+src-tauri/resources/
+  claude_bridge.py            ClaudeSDKClient bridge (claude-agent-sdk) + in-process `ade` IDE tools
+  jupyter_host.py             runs or connects to a Jupyter server and drives its kernels
+  data_service.py             DuckDB/pyarrow/openpyxl previews and profiling
+public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
+```
+
+### How the pieces stay in sync
+
+- **Editor <-> disk.** Every open file is a Monaco model. Changes made on disk by Claude,
+  the terminal, git or a notebook server reload in place (undo kept, changed lines
+  highlighted) unless you have unsaved edits; then a conflict bar offers compare / keep
+  mine / load disk version. The backend refuses a save if the file changed since it was loaded.
+- **marimo notebooks.** The view is built here; marimo runs the kernel. Rust talks to
+  marimo's host API (`/api/marimo/v1`) and relays its events. marimo runs with `--watch`
+  and autorun, so cells that change on disk run by themselves. marimo numbers its cells
+  anew whenever it reads the file, so `lib/cellIds.ts` keeps the ids of the view stable
+  and translates them.
+- **Jupyter notebooks.** `jupyter_host.py` starts a Jupyter server for the project, or uses
+  one you connect to; other clients of that server share the kernels. The `.ipynb` file is
+  read and written by the frontend (`state/jupyter.ts`).
+- **Live edits.** A change made outside (by Claude, a script, git) is merged into the open
+  notebook: `lib/cellMatch.ts` finds out which cell is which, `lib/notebookMerge.ts` combines
+  it with your unsaved edits. Cells, editors, charts and the scroll position stay as they
+  are; changed cells show a diff with Revert and Accept. A file that is broken or half
+  written is reported above the notebook and not taken over.
+- **Visualizations.** Plotly, Vega-Lite (Altair), Bokeh and other HTML outputs render in an
+  `allow-scripts` sandbox with an opaque origin (bundled libraries, offline); images render
+  natively. Any chart can open in an in-app window that stays bound to its cell and refreshes
+  when it re-runs. Windows can be saved as `.ade/visualizations/*.viz.json`.
+- **File previews.** `components/preview/PreviewRegistry.ts` maps extensions to lazily
+  loaded viewers. Binary files are served through the asset protocol, scoped to the open
+  project. Data files go through the DuckDB sidecar, which pages, sorts, filters and profiles
+  server-side (database files are opened read-only).
+- **Claude Code.** Each conversation has its own `ClaudeSDKClient` in the project folder and
+  goes on when you open another one; the dashboard shows them all. Permission prompts come
+  through `can_use_tool` and are answered in the panel or in a review tab. Each message carries
+  an `<ide_context>` block (active file, selection, notebook state). Claude also gets
+  in-process IDE tools on the `ade` MCP server: `notebook_state`, `run_cells`,
+  `arrange_cells`, `open_visualization` and `open_file` (the name `ide` is reserved by
+  Claude Code). Your own MCP servers can be enabled in the `/` menu.
+- **Processes.** Children run in their own process groups and are stopped on exit (including
+  SIGTERM/SIGINT) and when the UI reloads. marimo servers are recorded in a registry, so a
+  later launch ends any left behind by a killed instance. Variables identifying a parent
+  Claude Code session are removed from every spawned process.
+
+### Test automation (debug builds only)
+
+Set `AN_AUTOMATION_PORT` when launching a debug build to accept JS over
+`http://127.0.0.1:<port>` that runs in the webview (used for end-to-end checks).
+Build the frontend with `VITE_AN_TEST_HOOKS=1` to get the app's stores as `window.__an`
+in a bundled debug build. Release builds never start this listener.
