@@ -18,30 +18,30 @@ export const TEMPLATES: TemplateInfo[] = [
   {
     id: "empty",
     title: "Empty project",
-    description: "A blank folder to start from scratch.",
+    description: "No code yet, only the files that guide AI agents.",
     baseName: "untitled-project",
-    creates: [],
+    creates: [".gitignore", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
   {
     id: "notebook",
     title: "marimo notebook",
     description: "A marimo notebook with its own .venv and marimo installed.",
     baseName: "untitled-notebook",
-    creates: ["notebook.py", "pyproject.toml", ".gitignore", ".venv with marimo"],
+    creates: ["notebook.py", "pyproject.toml", ".gitignore", ".venv with marimo", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
   {
     id: "jupyter",
     title: "Jupyter notebook",
     description: "A Jupyter notebook with its own .venv and ipykernel installed.",
     baseName: "untitled-jupyter",
-    creates: ["notebook.ipynb", "pyproject.toml", ".gitignore", ".venv with ipykernel"],
+    creates: ["notebook.ipynb", "pyproject.toml", ".gitignore", ".venv with ipykernel", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
   {
     id: "python",
     title: "Empty Python",
     description: "A Python project with main.py and a virtual environment.",
     baseName: "untitled-python",
-    creates: ["main.py", "pyproject.toml", ".gitignore", ".venv"],
+    creates: ["main.py", "pyproject.toml", ".gitignore", ".venv", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
 ];
 

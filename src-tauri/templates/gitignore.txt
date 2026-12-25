@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Notebooks
+__marimo__/
+.ipynb_checkpoints/
+
+# Keys and passwords
+.env
+.env.*
+!.env.example
+
+# Personal settings for Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+
+# OS
+.DS_Store

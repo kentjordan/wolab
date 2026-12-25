@@ -65,6 +65,7 @@ src-tauri/src/                Rust backend
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   templates.rs                new projects
+src-tauri/templates/          their files for AI agents (AGENTS.md, CLAUDE.md, .claude/)
 src-tauri/resources/
   claude_bridge.py            ClaudeSDKClient bridge (claude-agent-sdk) + in-process `ade` IDE tools
   jupyter_host.py             runs or connects to a Jupyter server and drives its kernels
@@ -116,6 +117,9 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   taken up, you can edit it, remove it or send it at once. Files, folders and pictures can be
   dropped or pasted into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`).
   Pictures are sent as pictures, everything else as text that Claude Code expands.
+- **New projects.** Every template comes with instructions for AI agents: `AGENTS.md` for all
+  of them, and for Claude Code a `CLAUDE.md` that imports it, with skills, rules and a review
+  agent in `.claude/`. `templates.rs` fills in the commands for uv or pip.
 - **Processes.** Children run in their own process groups and are stopped on exit (including
   SIGTERM/SIGINT) and when the UI reloads. marimo servers are recorded in a registry, so a
   later launch ends any left behind by a killed instance. Variables identifying a parent

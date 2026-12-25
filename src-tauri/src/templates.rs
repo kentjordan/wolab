@@ -1,5 +1,7 @@
-//! New projects from templates: an empty folder, a marimo notebook project or
-//! a Python project, each with its own virtual environment where it applies.
+//! New projects from templates: an empty folder, a marimo or Jupyter notebook
+//! or a Python project, each with its own virtual environment where it applies.
+//! All of them come with instructions for Claude Code and other AI agents
+//! (the texts are in `templates/`).
 //!
 //! Setup output (uv / venv / pip) is streamed to the UI line by line.
 
@@ -121,22 +123,6 @@ fn package_name(name: &str) -> String {
 }
 
 fn files_for(template: Template, name: &str) -> Vec<(&'static str, String)> {
-    let gitignore = "\
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-*.egg-info/
-dist/
-build/
-
-# marimo
-__marimo__/
-
-# OS
-.DS_Store
-"
-    .to_owned();
     let pyproject = |deps: &str| {
         format!(
             "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"\"\nrequires-python = \">=3.10\"\ndependencies = [{deps}]\n",
@@ -154,12 +140,10 @@ __marimo__/
                 ),
             ),
             ("pyproject.toml", pyproject("")),
-            (".gitignore", gitignore),
         ],
         Template::Jupyter => vec![
             ("notebook.ipynb", jupyter_notebook(name)),
             ("pyproject.toml", pyproject("\"ipykernel\"")),
-            (".gitignore", gitignore),
         ],
         Template::Notebook => vec![
             (
@@ -194,9 +178,125 @@ if __name__ == "__main__":
                 ),
             ),
             ("pyproject.toml", pyproject("\"marimo\"")),
-            (".gitignore", gitignore),
         ],
     }
+}
+
+/// What AI agents have to know about the project, and how Claude Code does
+/// recurring work in it. `uv`: whether that is there to manage the packages.
+fn agent_files(template: Template, name: &str, uv: bool) -> Vec<(&'static str, String)> {
+    macro_rules! text {
+        ($file:literal) => {
+            include_str!(concat!("../templates/", $file))
+        };
+    }
+    let mut files = vec![
+        (".gitignore", text!("gitignore.txt")),
+        ("CLAUDE.md", text!("for-claude.md")),
+        (".claude/skills/commit/SKILL.md", text!("skill-commit.md")),
+        (
+            ".claude/agents/code-reviewer.md",
+            text!("agent-code-reviewer.md"),
+        ),
+    ];
+    files.extend(match template {
+        Template::Empty => vec![("AGENTS.md", text!("agents-empty.md"))],
+        Template::Python => vec![
+            ("AGENTS.md", text!("agents-python.md")),
+            (".claude/rules/tests.md", text!("rule-tests.md")),
+            (
+                ".claude/skills/write-tests/SKILL.md",
+                text!("skill-write-tests.md"),
+            ),
+        ],
+        Template::Notebook => vec![
+            ("AGENTS.md", text!("agents-marimo.md")),
+            (".claude/rules/marimo.md", text!("rule-marimo.md")),
+            (
+                ".claude/skills/share-notebook/SKILL.md",
+                text!("skill-share-marimo.md"),
+            ),
+        ],
+        Template::Jupyter => vec![
+            ("AGENTS.md", text!("agents-jupyter.md")),
+            (".claude/rules/jupyter.md", text!("rule-jupyter.md")),
+            (
+                ".claude/skills/share-notebook/SKILL.md",
+                text!("skill-share-jupyter.md"),
+            ),
+        ],
+    });
+    if matches!(template, Template::Notebook | Template::Jupyter) {
+        files.extend([
+            (
+                ".claude/skills/analyze-data/SKILL.md",
+                text!("skill-analyze-data.md"),
+            ),
+            (
+                ".claude/skills/make-chart/SKILL.md",
+                text!("skill-make-chart.md"),
+            ),
+        ]);
+    }
+    files
+        .into_iter()
+        .map(|(file, text)| (file, with_commands(text, uv).replace("{name}", name)))
+        .collect()
+}
+
+/// `text` with the commands that work in the new project.
+fn with_commands(text: &str, uv: bool) -> String {
+    let commands = if uv {
+        [
+            ("{python}", "uv run python"),
+            ("{tool}", "uv run "),
+            ("{ruff}", "uvx ruff"),
+            ("{add}", "uv add"),
+            ("{add-dev}", "uv add --dev"),
+            (
+                "{jupyter-execute}",
+                "uv run --with nbclient jupyter execute",
+            ),
+            (
+                "{jupyter-nbconvert}",
+                "uv run --with nbconvert jupyter nbconvert",
+            ),
+            (
+                "{marimo-ipynb}",
+                "uv run --with nbformat marimo export ipynb",
+            ),
+            (
+                "{packages}",
+                "`pyproject.toml` lists the packages and `uv.lock` their exact versions. Change them with `uv add` and `uv remove`, not by hand.",
+            ),
+            (
+                "{new-environment}",
+                "start one with `uv init --bare`, and add packages with `uv add <package>`.",
+            ),
+        ]
+    } else {
+        [
+            ("{python}", ".venv/bin/python"),
+            ("{tool}", ".venv/bin/"),
+            ("{ruff}", ".venv/bin/ruff"),
+            ("{add}", ".venv/bin/python -m pip install"),
+            ("{add-dev}", ".venv/bin/python -m pip install"),
+            ("{jupyter-execute}", ".venv/bin/jupyter execute"),
+            ("{jupyter-nbconvert}", ".venv/bin/jupyter nbconvert"),
+            ("{marimo-ipynb}", ".venv/bin/marimo export ipynb"),
+            (
+                "{packages}",
+                "Add every package you install to `dependencies` in `pyproject.toml`. If a command is missing in `.venv/bin`, install its package first (`pytest`, `ruff`, `nbclient`, `nbconvert`, `nbformat`).",
+            ),
+            (
+                "{new-environment}",
+                "start one with `python3 -m venv .venv`, and add packages with `.venv/bin/python -m pip install <package>`.",
+            ),
+        ]
+    };
+    commands.iter().fold(text.to_owned(), |text, (key, value)| {
+        text.replace(key, value)
+    })
 }
 
 /// An nbformat 4.5 notebook with a title cell and an empty code cell.
@@ -258,8 +358,13 @@ fn create(
         label: "Create project folder".into(),
     });
     std::fs::create_dir(&root).map_err(|e| format!("Cannot create {}: {e}", root.display()))?;
-    for (file, content) in files_for(template, name) {
-        std::fs::write(root.join(file), content)
+    let mut files = files_for(template, name);
+    files.extend(agent_files(template, name, env::which("uv").is_some()));
+    for (file, content) in files {
+        let path = root.join(file);
+        path.parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&path, content))
             .map_err(|e| format!("Cannot write {file}: {e}"))?;
         send(SetupEvent::Log {
             line: format!("created {file}"),
@@ -332,6 +437,28 @@ mod tests {
         assert_eq!(package_name("My Project"), "my-project");
         assert_eq!(package_name("BTC/USDT analysis!"), "btc-usdt-analysis");
         assert_eq!(package_name("…"), "project");
+    }
+
+    #[test]
+    fn agent_files_have_no_gaps() {
+        for template in [
+            Template::Empty,
+            Template::Notebook,
+            Template::Jupyter,
+            Template::Python,
+        ] {
+            for uv in [true, false] {
+                for (file, text) in agent_files(template, "demo", uv) {
+                    for part in text.split('{').skip(1) {
+                        let word = part.split('}').next().unwrap_or_default();
+                        assert!(
+                            word.contains(|c: char| c != '-' && !c.is_ascii_lowercase()),
+                            "{{{word}}} is left in {file}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
