@@ -1,5 +1,6 @@
 // Single place for icon imports (lucide v1 names).
 export {
+  ArrowDown,
   ArrowUp,
   AppWindow,
   Bot,

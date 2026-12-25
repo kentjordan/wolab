@@ -1,6 +1,7 @@
 // Scrolling in a notebook: what you look at stays in place while cells above it
 // change (WebKit doesn't do that by itself), and jumps to a cell.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { reducedMotion } from "../../lib/flip";
 import { useStore } from "../../lib/store";
 import { notebookNavStore } from "../../state/notebookNav";
 
@@ -150,6 +151,36 @@ export function enterCell(scroller: HTMLElement | null, id: string) {
   cell.scrollIntoView({ block: "nearest" });
 }
 
+function travelTo(scroller: HTMLElement, cell: HTMLElement, top: number) {
+  returning.delete(scroller);
+  travelling.set(scroller, performance.now() + 700);
+  scroller.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+  cell.classList.add("nav-flash");
+  window.setTimeout(() => cell.classList.remove("nav-flash"), 1400);
+}
+
+/** The change each notebook last went to. */
+const visited = new WeakMap<HTMLElement, HTMLElement>();
+
+/** Goes to the next changed cell or the one before, starting from the last one or, once
+ *  that is out of sight, from what is in view. */
+export function goToChange(scroller: HTMLElement, step: 1 | -1) {
+  const { scrollTop: top, clientHeight: height } = scroller;
+  const cells = [...scroller.querySelectorAll<HTMLElement>(".nb-cell.agent-changed, .nb-cell.deleted")]
+    .map((el) => ({ el, y: offsetIn(scroller, el) }))
+    .sort((a, b) => a.y - b.y);
+  if (!cells.length) return;
+  const last = cells.findIndex(({ el, y }) => el === visited.get(scroller) && y < top + height && y + el.offsetHeight > top);
+  const above = cells.filter(({ y }) => (step > 0 ? y <= top : y < top)).length;
+  const at = last >= 0 ? last + step : step > 0 ? above : above - 1;
+  const cell = cells[(at + cells.length) % cells.length];
+  visited.set(scroller, cell.el);
+  // In a long cell, to the lines that were changed.
+  const lines = [...cell.el.querySelectorAll(".cell-diff-added, .cell-diff-removed")].map((el) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + top);
+  const change = Math.min(...lines);
+  travelTo(scroller, cell.el, change - cell.y < height * 0.6 || !lines.length ? cell.y - 16 : change - height * 0.3);
+}
+
 /** Goes to the cell asked for elsewhere, e.g. in a chart window or an error. `count`: number of cells loaded. */
 export function useCellNavigation(path: string, scrollerRef: RefObject<HTMLElement | null>, count: number, onShow: (id: string) => void) {
   const request = useStore(notebookNavStore, (s) => s.request);
@@ -159,11 +190,7 @@ export function useCellNavigation(path: string, scrollerRef: RefObject<HTMLEleme
     const el = cellIn(scroller, request.cellId);
     if (!el) return; // not loaded yet
     notebookNavStore.set({ request: null });
-    returning.delete(scroller);
-    travelling.set(scroller, performance.now() + 700);
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    travelTo(scroller, el, offsetIn(scroller, el) - Math.max(16, (scroller.clientHeight - el.offsetHeight) / 2));
     onShow(request.cellId);
-    el.classList.add("nav-flash");
-    window.setTimeout(() => el.classList.remove("nav-flash"), 1400);
   }, [request, path, scrollerRef, count, onShow]);
 }

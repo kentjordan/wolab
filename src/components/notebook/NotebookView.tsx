@@ -8,7 +8,7 @@ import { ensureServer } from "../../state/marimo";
 import { Guard } from "../common/Guard";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
-import { ChangeBar, changeLabel, changeSummary, useDiffShown } from "./ChangeBar";
+import { ChangeBar, changeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { ConsoleTraceback, MarimoError, SkippedNote } from "./MarimoErrors";
 import { ConsoleView, OutputView, type CellOutput } from "./Outputs";
@@ -159,8 +159,6 @@ function MarimoNotebook({ session, path }: { session: NotebookSession; path: str
     enterCell(scrollRef.current, id);
   }, []);
 
-  const changedCount = Object.keys(st.agentChanges).length + st.removed.length;
-  const anyBy = Object.values(st.agentChanges)[0]?.by ?? st.removed[0]?.by;
   const connecting = st.status === "connecting";
 
   return (
@@ -193,17 +191,6 @@ function MarimoNotebook({ session, path }: { session: NotebookSession; path: str
       <ConnectionBanner session={session} />
       <div className="nb-scroll" ref={scrollRef}>
         <div>
-        {changedCount > 0 && (
-          <div className="nb-banner">
-            <Sparkles size={14} className="claude-mark" />
-            <span>
-              {changeSummary(anyBy, changedCount)} Changes are highlighted below.
-            </span>
-            <button className="btn small" onClick={() => session.acceptAll()}>
-              Accept all
-            </button>
-          </div>
-        )}
         <CellMoveContext.Provider value={move}>
         <div className="nb-cells">
           {shown.map((id) =>
@@ -259,6 +246,7 @@ function MarimoNotebook({ session, path }: { session: NotebookSession; path: str
         </CellMoveContext.Provider>
         </div>
       </div>
+      <ChangesBar changes={[...Object.values(st.agentChanges), ...st.removed]} scroller={scrollRef} onAcceptAll={() => session.acceptAll()} />
     </div>
   );
 }

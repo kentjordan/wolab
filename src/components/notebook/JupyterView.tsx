@@ -20,7 +20,7 @@ import { Markdown } from "../common/Markdown";
 import { VizOutput } from "../viz/VizOutput";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
-import { ChangeBar, changeLabel, changeSummary, useDiffShown } from "./ChangeBar";
+import { ChangeBar, changeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { PythonError, type CellRef } from "./ErrorCard";
 import { OutputView } from "./Outputs";
@@ -127,8 +127,6 @@ function JupyterNotebook({ session, path }: { session: JupyterSession; path: str
   );
 
   const running = Object.keys(st.run).length > 0;
-  const changedCount = Object.keys(st.agentChanges).length + st.removed.length;
-  const anyBy = Object.values(st.agentChanges)[0]?.by ?? st.removed[0]?.by;
   const language = monacoLanguage(session.language);
   return (
     <div className="nb jnb">
@@ -158,17 +156,6 @@ function JupyterNotebook({ session, path }: { session: JupyterSession; path: str
 
       <div className="nb-scroll" ref={scrollRef}>
         <div>
-        {changedCount > 0 && (
-          <div className="nb-banner">
-            <Sparkles size={14} className="claude-mark" />
-            <span>
-              {changeSummary(anyBy, changedCount)} Changes are highlighted below.
-            </span>
-            <button className="btn small" onClick={() => session.acceptAll()}>
-              Accept all
-            </button>
-          </div>
-        )}
         <CellMoveContext.Provider value={move}>
           <div className="nb-cells">
             {shown.map((id) => {
@@ -229,6 +216,7 @@ function JupyterNotebook({ session, path }: { session: JupyterSession; path: str
         </CellMoveContext.Provider>
         </div>
       </div>
+      <ChangesBar changes={[...Object.values(st.agentChanges), ...st.removed]} scroller={scrollRef} onAcceptAll={() => session.acceptAll()} />
     </div>
   );
 }

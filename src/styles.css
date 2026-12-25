@@ -4838,21 +4838,28 @@ body.dragging-window iframe {
   white-space: pre-wrap;
 }
 
-.nb-banner {
+/* Below the notebook, always in view. */
+.nb-changes {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   width: min(980px, 100% - 48px);
-  margin: 0 auto 10px;
-  padding: 7px 12px;
-  border-radius: 8px;
+  margin: 8px auto 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 9px;
   border: 1px solid color-mix(in srgb, var(--claude) 45%, transparent);
   background: var(--claude-soft);
   font-size: 12px;
 }
 
-.nb-banner > span {
+.nb-changes > span {
   flex: 1;
+  margin-left: 5px;
+}
+
+.nb-changes .btn {
+  margin-left: 4px;
 }
 
 /* Outputs */

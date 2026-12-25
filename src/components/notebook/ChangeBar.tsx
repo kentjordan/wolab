@@ -1,6 +1,7 @@
 // What was changed in a notebook from outside: by Claude, or in its file.
-import { useState } from "react";
-import { Sparkles } from "../icons";
+import { useState, type RefObject } from "react";
+import { ArrowDown, ArrowUp, Sparkles } from "../icons";
+import { goToChange } from "./scrolling";
 
 type By = "claude" | "external";
 
@@ -9,9 +10,30 @@ export function changeLabel(by: By, what: "added" | "edited" | "deleted") {
   return by === "claude" ? `Claude ${what} this cell` : `${what[0].toUpperCase()}${what.slice(1)} outside the IDE`;
 }
 
-export function changeSummary(by: By | undefined, count: number) {
+function changeSummary(by: By, count: number) {
   const cells = `${count} cell${count === 1 ? "" : "s"}`;
-  return by === "claude" ? `Claude changed ${cells}.` : `${cells} changed outside the IDE.`;
+  return by === "claude" ? `Claude changed ${cells}` : `${cells} changed outside the IDE`;
+}
+
+/** Below the notebook and always in view: how many cells were changed, and the way to them. */
+export function ChangesBar({ changes, scroller, onAcceptAll }: { changes: { by: By }[]; scroller: RefObject<HTMLElement | null>; onAcceptAll: () => void }) {
+  if (!changes.length) return null;
+  const go = (step: 1 | -1) => scroller.current && goToChange(scroller.current, step);
+  return (
+    <div className="nb-changes">
+      <Sparkles size={14} className="claude-mark" />
+      <span>{changeSummary(changes[0].by, changes.length)}</span>
+      <button className="icon-btn" onClick={() => go(-1)} title="Previous change" aria-label="Previous change">
+        <ArrowUp size={14} />
+      </button>
+      <button className="icon-btn" onClick={() => go(1)} title="Next change" aria-label="Next change">
+        <ArrowDown size={14} />
+      </button>
+      <button className="btn small" onClick={onAcceptAll}>
+        Accept all
+      </button>
+    </div>
+  );
 }
 
 /** Whether a cell's diff is shown: together with its code, unless the user wants it otherwise. */
