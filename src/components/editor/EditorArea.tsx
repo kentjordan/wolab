@@ -426,15 +426,17 @@ function ConflictBar({ tab }: { tab: EditorTab }) {
       <div className="conflict-bar">
         <TriangleExclamationPoint size={14} className="warn" />
         <span>
-          <b>{name}</b> was deleted on disk. Save to recreate it, or close the tab.
+          <b>{name}</b> was deleted on disk.{!tab.previewOnly && " Save to recreate it, or close the tab."}
         </span>
         <div className="row gap">
           <button className="btn small" onClick={() => void closeTab(tab.path, { force: true })}>
             Close
           </button>
-          <button className="btn small primary" onClick={() => void saveFile(tab.path, { force: true })}>
-            Save
-          </button>
+          {!tab.previewOnly && (
+            <button className="btn small primary" onClick={() => void saveFile(tab.path, { force: true })}>
+              Save
+            </button>
+          )}
         </div>
       </div>
     );
