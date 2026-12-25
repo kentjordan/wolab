@@ -2,12 +2,14 @@
 // (session, model, effort, settings) and permission-mode picker.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { attachmentLabel, mention } from "../../lib/attachments";
 import { ipc } from "../../lib/ipc";
 import { EFFORT_LABEL, effortIn, modelChoices, modelEfforts, modelName, type ClaudeModel } from "../../lib/models";
-import { basename, isInside, relative } from "../../lib/paths";
+import { basename, relative } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
+  attachPaths,
   claudeStore,
   editQueued,
   exportTranscript,
@@ -16,6 +18,7 @@ import {
   newChat,
   openConversation,
   openSignIn,
+  removeAttachment,
   removeQueued,
   restartSession,
   sendDraft,
@@ -54,6 +57,7 @@ import {
   Wand2,
   X,
 } from "../icons";
+import { AttachmentChip } from "./Attachments";
 import { focusComposer } from "./focus";
 
 export const MODES: { id: PermissionMode; label: string; hint: string; Icon: typeof Hand }[] = [
@@ -69,22 +73,22 @@ const CYCLE = MODES.filter((m) => m.id !== "bypassPermissions");
 
 type Menu = "attach" | "commands" | "mode" | "model" | "mention" | null;
 
-function insertAtCursor(el: HTMLTextAreaElement | null, text: string) {
-  const draft = claudeStore.get().draft;
-  if (!el) return setDraft(draft + text);
-  const start = el.selectionStart ?? draft.length;
-  const end = el.selectionEnd ?? draft.length;
-  const sep = start > 0 && !/\s$/.test(draft.slice(0, start)) ? " " : "";
-  const before = draft.slice(0, start) + sep + text + " ";
-  setDraft(before + draft.slice(end));
+function insertAtCursor(el: HTMLTextAreaElement | null, inserted: string) {
+  const text = claudeStore.get().draft;
+  const start = el?.selectionStart ?? text.length;
+  const end = el?.selectionEnd ?? text.length;
+  const sep = start > 0 && !/\s$/.test(text.slice(0, start)) ? " " : "";
+  const before = text.slice(0, start) + sep + inserted + " ";
+  setDraft(before + text.slice(end));
   requestAnimationFrame(() => {
-    el.focus();
-    el.setSelectionRange(before.length, before.length);
+    el?.focus();
+    el?.setSelectionRange(before.length, before.length);
   });
 }
 
 export function Composer() {
   const draft = useStore(claudeStore, (s) => s.draft);
+  const attachments = useStore(claudeStore, (s) => s.attachments);
   const queued = useStore(claudeStore, (s) => s.queue.length > 0);
   const phase = useStore(claudeStore, (s) => s.phase);
   const mode = useStore(claudeStore, (s) => s.permissionMode);
@@ -96,7 +100,9 @@ export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const busy = phase !== "idle";
-  const canSend = !!draft.trim();
+  const canSend = !!draft.trim() || attachments.length > 0;
+  // The active file's chip doesn't repeat what was added.
+  const showActive = includeContext && active && !attachments.some((a) => a.path === active);
   const close = () => {
     setMenu(null);
     ref.current?.focus();
@@ -136,19 +142,27 @@ export function Composer() {
     <div className="cc-composer-wrap" ref={boxRef}>
       {menu === "attach" && <AttachMenu textarea={ref} close={close} openMention={() => setMenu("mention")} />}
       {menu === "mention" && <MentionPicker textarea={ref} close={close} />}
-      {menu === "commands" && <CommandPalette textarea={ref} close={close} openMention={() => setMenu("mention")} />}
+      {menu === "commands" && <CommandPalette close={close} openMention={() => setMenu("mention")} />}
       {menu === "mode" && <ModeMenu close={close} />}
       {menu === "model" && <ModelMenu />}
       <div className="cc-composer">
         {queued && <Queue />}
-        {includeContext && active && (
+        {(showActive || attachments.length > 0) && (
           <div className="cc-context">
-            <span className="cc-context-chip" title="The active file, selection and open tabs are shared with Claude">
-              <FileCode size={11} /> {basename(active)}
-              <button onClick={() => setIncludeContext(false)} aria-label="Don't share editor context">
-                <X size={10} />
-              </button>
-            </span>
+            {showActive && (
+              <span className="cc-chip" title="The active file, selection and open tabs are shared with Claude">
+                <span className="cc-chip-label">
+                  <FileCode size={11} />
+                  <span>{basename(active)}</span>
+                </span>
+                <button className="cc-chip-remove" onClick={() => setIncludeContext(false)} aria-label="Don't share editor context" title="Don't share">
+                  <X size={10} />
+                </button>
+              </span>
+            )}
+            {attachments.map((a, i) => (
+              <AttachmentChip key={i} attachment={a} onRemove={() => removeAttachment(a)} />
+            ))}
           </div>
         )}
         <textarea
@@ -229,8 +243,9 @@ function Queue() {
       {queue.map((m) => (
         <div key={m.id} className="cc-queued">
           <button className="cc-queued-text" title="Edit" onClick={() => void editQueued(m).then(focusComposer)}>
-            {m.text}
+            {m.text || m.attachments.map(attachmentLabel).join(", ")}
           </button>
+          {m.text && m.attachments.length > 0 && <span className="cc-queued-more">+{m.attachments.length}</span>}
           <button className="cc-chip-remove" onClick={() => void removeQueued(m)} aria-label="Remove this message" title="Remove">
             <X size={11} />
           </button>
@@ -239,6 +254,7 @@ function Queue() {
     </div>
   );
 }
+
 /** A menu above the prompt. The arrow keys go through its rows. */
 function Popover({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -286,11 +302,10 @@ function MenuRow({
   );
 }
 
-async function attachFromComputer(textarea: React.RefObject<HTMLTextAreaElement | null>) {
+async function attachFromComputer() {
   const picked = await openDialog({ multiple: true, title: "Attach files" });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  const root = projectStore.get().root ?? "";
-  for (const p of paths) insertAtCursor(textarea.current, `@${root && isInside(root, p) ? relative(root, p) : p}`);
+  await attachPaths(Array.isArray(picked) ? picked : picked ? [picked] : []);
+  focusComposer();
 }
 
 function AttachMenu({ textarea, close, openMention }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void; openMention: () => void }) {
@@ -299,7 +314,7 @@ function AttachMenu({ textarea, close, openMention }: { textarea: React.RefObjec
   const root = projectStore.get().root ?? "";
   return (
     <Popover className="cc-attach">
-      <MenuRow icon={<Upload size={14} />} label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(textarea); }} />
+      <MenuRow icon={<Upload size={14} />} label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(); }} />
       <MenuRow icon={<FileCode size={14} />} label="Mention file" hint="From this project" onClick={openMention} />
       <MenuRow
         icon={<TextCursorInput size={14} />}
@@ -331,7 +346,7 @@ function MentionPicker({ textarea, close }: { textarea: React.RefObject<HTMLText
   }, [files, q]);
   const pick = (f: string) => {
     close();
-    insertAtCursor(textarea.current, `@${f}`);
+    insertAtCursor(textarea.current, mention(f));
   };
   const onType = (text: string) => {
     // Not a file, e.g. "@app.cell is …": back to the prompt with it.
@@ -364,7 +379,7 @@ function MentionPicker({ textarea, close }: { textarea: React.RefObject<HTMLText
   );
 }
 
-function CommandPalette({ textarea, close, openMention }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void; openMention: () => void }) {
+function CommandPalette({ close, openMention }: { close: () => void; openMention: () => void }) {
   const [q, setQ] = useState("");
   const saveBeforeSend = useStore(claudeStore, (s) => s.saveBeforeSend);
   const useUserMcp = useStore(claudeStore, (s) => s.useUserMcp);
@@ -380,7 +395,7 @@ function CommandPalette({ textarea, close, openMention }: { textarea: React.RefO
     {
       title: "Context",
       rows: [
-        match("attach file computer") && <MenuRow key="attach" label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(textarea); }} />,
+        match("attach file computer") && <MenuRow key="attach" label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(); }} />,
         match("mention file project") && <MenuRow key="mention" label="Mention file from this project" onClick={openMention} />,
       ],
     },

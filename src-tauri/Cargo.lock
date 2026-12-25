@@ -4577,6 +4577,8 @@ dependencies = [
  "ignore",
  "libc",
  "notify",
+ "objc2-app-kit",
+ "objc2-foundation",
  "portable-pty",
  "serde",
  "serde_json",

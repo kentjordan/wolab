@@ -163,6 +163,8 @@ export const ipc = {
   convertDocument: (path: string, to: "html" | "pdf") => invoke<string>("convert_document", { path, to }),
   /** The agent that changed a file at `since` (ISO 8601) or later, as far as its own records show it. */
   agentThatChanged: (path: string, since: string) => invoke<Author>("agent_that_changed", { path, since }),
+  /** Where the files are that are being dropped from another app. */
+  droppedPaths: () => invoke<string[]>("dropped_paths"),
 
   ptySpawn: (opts: { cwd?: string; cols: number; rows: number; command?: string }, onEvent: Channel<PtyEvent>) =>
     invoke<number>("pty_spawn", { ...opts, onEvent }),

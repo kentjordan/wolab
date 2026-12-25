@@ -1,5 +1,6 @@
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { PATH_MIME } from "../../lib/dragTypes";
 import type { DirEntry } from "../../lib/ipc";
 import { basename, dirname, extname, isInside, join, relative, shellQuote } from "../../lib/paths";
 import { useStore } from "../../lib/store";
@@ -17,7 +18,7 @@ import {
 import { newTerminal, runInTerminal } from "../../state/terminal";
 import { setUpPython, pythonSetupStore } from "../../state/pythonSetup";
 import { notify, openContextMenu, setPanel, type ContextMenuItem } from "../../state/ui";
-import { claudeStore, setDraft } from "../../state/claude";
+import { attachPaths } from "../../state/claude";
 import { focusComposer } from "../claude/focus";
 import {
   closeProject,
@@ -112,7 +113,7 @@ export function Explorer() {
             if (e.target === e.currentTarget) openContextMenu(e, dirMenuItems(root, root));
           }}
           onDragOver={(e) => {
-            if (e.target === e.currentTarget && e.dataTransfer.types.includes("application/x-an-path")) {
+            if (e.target === e.currentTarget && e.dataTransfer.types.includes(PATH_MIME)) {
               e.preventDefault();
               setDropTarget(true);
             }
@@ -120,7 +121,7 @@ export function Explorer() {
           onDragLeave={() => setDropTarget(false)}
           onDrop={(e) => {
             setDropTarget(false);
-            const from = e.dataTransfer.getData("application/x-an-path");
+            const from = e.dataTransfer.getData(PATH_MIME);
             if (from && e.target === e.currentTarget) void moveEntry(from, join(root, from.split("/").pop()!));
           }}
         >
@@ -170,10 +171,8 @@ function fileMenuItems(path: string, root: string): ContextMenuItem[] {
     {
       label: "Ask Claude About This File",
       action: () => {
-        const draft = claudeStore.get().draft;
-        setDraft(`${draft ? draft + " " : ""}@${relative(root, path)} `);
         setPanel("claude", true);
-        focusComposer();
+        void attachPaths([path]).then(focusComposer);
       },
     },
     { separator: true, label: "" },
@@ -255,10 +254,10 @@ const TreeNode = memo(function TreeNode({ entry, depth }: { entry: DirEntry; dep
   };
 
   const onDragStart = (e: DragEvent) => {
-    e.dataTransfer.setData("application/x-an-path", entry.path);
-    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(PATH_MIME, entry.path);
+    e.dataTransfer.effectAllowed = "copyMove";
   };
-  const canDrop = (e: DragEvent) => entry.isDir && e.dataTransfer.types.includes("application/x-an-path");
+  const canDrop = (e: DragEvent) => entry.isDir && e.dataTransfer.types.includes(PATH_MIME);
 
   return (
     <>
@@ -285,7 +284,7 @@ const TreeNode = memo(function TreeNode({ entry, depth }: { entry: DirEntry; dep
           if (!canDrop(e)) return;
           e.preventDefault();
           e.stopPropagation();
-          const from = e.dataTransfer.getData("application/x-an-path");
+          const from = e.dataTransfer.getData(PATH_MIME);
           if (from && from !== entry.path && !isInside(from, entry.path)) void moveEntry(from, join(entry.path, from.split("/").pop()!));
         }}
         onKeyDown={(e) => {

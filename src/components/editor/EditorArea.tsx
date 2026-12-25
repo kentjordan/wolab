@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { APP_NAME } from "../../lib/app";
+import { TAB_MIME } from "../../lib/dragTypes";
 import { basename, isInside, relative } from "../../lib/paths";
 import { isPython } from "../../lib/fileKinds";
 import { useStore } from "../../lib/store";
@@ -122,8 +123,6 @@ const GROUP_LABEL: Record<GroupColor, string> = {
   grey: "Grey",
 };
 
-const TAB_MIME = "application/x-an-tab";
-
 type Segment = { kind: "tab"; tab: EditorTab } | { kind: "group"; group: TabGroup; tabs: EditorTab[] };
 
 function TabStrip({ tabs, active }: { tabs: EditorTab[]; active: string | null }) {
@@ -193,7 +192,7 @@ function TabStrip({ tabs, active }: { tabs: EditorTab[]; active: string | null }
         draggable
         onDragStart={(e) => {
           e.dataTransfer.setData(TAB_MIME, t.path);
-          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.effectAllowed = "copyMove";
         }}
         onDragOver={(e) => {
           if (!dragged(e)) return;

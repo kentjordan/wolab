@@ -38,6 +38,7 @@ export default function App() {
 
   useGlobalShortcuts();
   useQuitGuard();
+  useDropGuard();
 
   return (
     <div className="app">
@@ -143,6 +144,23 @@ function cycleTab(delta: number) {
   if (!tabs.length) return;
   const i = tabs.findIndex((t) => t.path === active);
   setActive(tabs[(i + delta + tabs.length) % tabs.length].path);
+}
+
+/** Keep the webview from opening a file that is dropped where nothing takes it. */
+function useDropGuard() {
+  useEffect(() => {
+    const ignore = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
 }
 
 /** Ask about unsaved changes before the window closes or the app quits. */

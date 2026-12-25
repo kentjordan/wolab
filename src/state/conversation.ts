@@ -6,6 +6,7 @@
 //
 // Several conversations can run at the same time. `claude.ts` decides which one
 // the panel shows; the others keep working in the background.
+import { attachmentLabel, attachmentText, sameAttachment, type Attachment } from "../lib/attachments";
 import { Channel, errorMessage, ipc, type ClaudeEvent } from "../lib/ipc";
 import type { ClaudeModel } from "../lib/models";
 import { changesPackages, modifiedPath, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
@@ -20,7 +21,7 @@ import { SYSTEM_PROMPT } from "./systemPrompt";
 export type PermissionMode = "default" | "acceptEdits" | "plan" | "auto" | "bypassPermissions";
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string; contextLabel?: string }
+  | { kind: "user"; id: string; text: string; attachments?: Attachment[]; contextLabel?: string }
   | { kind: "text"; id: string; text: string; streaming: boolean; parent: string | null }
   | { kind: "thinking"; id: string; text: string; streaming: boolean; parent: string | null }
   | {
@@ -67,8 +68,10 @@ export type ConversationStatus = "running" | "needs-input" | "interrupted" | "er
 export interface QueuedMessage {
   id: string;
   text: string;
+  attachments: Attachment[];
   contextLabel?: string;
 }
+
 /** Work Claude left running after answering (a dev server, a long job, an agent). */
 export interface BackgroundTask {
   id: string;
@@ -99,7 +102,9 @@ export interface ConversationState {
   stalled: boolean;
   /** Requests to Claude fail and are being repeated: why, and how often so far. */
   trouble: string | null;
+  /** The next message: what was typed, and what was added to it. */
   draft: string;
+  attachments: Attachment[];
   stderr: string[];
 }
 
@@ -125,6 +130,7 @@ export function emptyState(settings: ConversationSettings): ConversationState {
     stalled: false,
     trouble: null,
     draft: "",
+    attachments: [],
     stderr: [],
   };
 }
@@ -265,8 +271,12 @@ function reviveItems(items: ChatItem[]): ChatItem[] {
 }
 
 /** What was queued, in front of what is being typed. */
-function backToDraft(queue: QueuedMessage[], { draft }: Pick<ConversationState, "draft">) {
-  return { draft: [...queue.map((m) => m.text), draft].filter((text) => text.trim()).join("\n\n") };
+function backToDraft(queue: QueuedMessage[], { draft, attachments }: Pick<ConversationState, "draft" | "attachments">) {
+  const all = [...queue.flatMap((m) => m.attachments), ...attachments];
+  return {
+    draft: [...queue.map((m) => m.text), draft].filter((text) => text.trim()).join("\n\n"),
+    attachments: all.filter((a, i) => all.findIndex((b) => sameAttachment(a, b)) === i),
+  };
 }
 
 let noticeCounter = 0;
@@ -286,6 +296,7 @@ export interface ConversationInit {
   items?: ChatItem[];
   todos?: Todo[];
   draft?: string;
+  attachments?: Attachment[];
   at?: number;
 }
 
@@ -335,6 +346,7 @@ export class Conversation {
       items: this.items,
       todos: init.todos ?? [],
       draft: init.draft ?? "",
+      attachments: init.attachments ?? [],
     };
   }
 
@@ -346,7 +358,10 @@ export class Conversation {
   get title(): string {
     if (!this.savedTitle) {
       const first = this.items.find((i) => i.kind === "user");
-      if (first?.kind === "user") this.savedTitle = first.text.replace(/\s+/g, " ").trim().slice(0, 120);
+      if (first?.kind === "user") {
+        const said = first.text || (first.attachments ?? []).map(attachmentLabel).join(", ");
+        this.savedTitle = said.replace(/\s+/g, " ").trim().slice(0, 120);
+      }
     }
     return this.savedTitle;
   }
@@ -376,9 +391,10 @@ export class Conversation {
   }
 
   /** What was written but did not reach Claude yet. */
-  get unsent(): Pick<ConversationState, "draft"> {
+  get unsent(): Pick<ConversationState, "draft" | "attachments"> {
     return backToDraft(this.state.queue, this.state);
   }
+
   get requests(): PermissionItem[] {
     return this.items.filter((it): it is PermissionItem => it.kind === "permission" && it.status === "pending");
   }
@@ -592,9 +608,15 @@ export class Conversation {
   }
 
   /** Send a message. While Claude is working it is queued. */
-  async send(text: string, context: { block: string; label: string } | null) {
-    const message: QueuedMessage = { id: crypto.randomUUID(), text, contextLabel: context?.label || undefined };
-    const post = (procId: string) => ipc.claudeSend(procId, { type: "user", id: message.id, context: context?.block, text });
+  async send(text: string, attachments: Attachment[], context: { block: string; label: string } | null) {
+    const message: QueuedMessage = { id: crypto.randomUUID(), text, attachments, contextLabel: context?.label || undefined };
+    const post = (procId: string) =>
+      ipc.claudeSend(procId, {
+        type: "user",
+        id: message.id,
+        context: context?.block,
+        text: [text, attachmentText(attachments, this.root)].filter(Boolean).join("\n\n"),
+      });
     if (this.state.phase !== "idle") {
       this.patch({ queue: [...this.state.queue, message] });
       return this.enqueue(message, post);
@@ -673,7 +695,7 @@ export class Conversation {
     const last = this.items[index];
     if (last?.kind !== "user") return;
     this.setItems(this.items.slice(0, index));
-    await this.send(last.text, context);
+    await this.send(last.text, last.attachments ?? [], context);
   }
 
   /** Stop the turn. Queued messages go back into the prompt, or Claude goes on with them right away. */

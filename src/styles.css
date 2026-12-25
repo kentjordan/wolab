@@ -2476,6 +2476,12 @@ button.status-item:hover {
   word-break: break-word;
 }
 
+.msg-attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
 .msg-context {
   margin-top: 4px;
   font-size: 10.5px;
@@ -5401,6 +5407,14 @@ iframe.viz-frame:not(.fill) {
   color: rgba(255, 255, 255, 0.7);
 }
 
+.chat-messages .msg.user .cc-chip {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.chat-messages .msg.user .cc-chip-label {
+  color: #fff;
+}
+
 .chat-messages .msg.assistant {
   align-self: flex-start;
   max-width: 88%;
@@ -6139,13 +6153,16 @@ iframe.viz-frame:not(.fill) {
 }
 
 .cc-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
   padding: 8px 10px 0;
 }
 
-.cc-context-chip {
+.cc-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  max-width: 100%;
   height: 22px;
   padding: 0 4px 0 8px;
   border-radius: 6px;
@@ -6154,7 +6171,29 @@ iframe.viz-frame:not(.fill) {
   font-size: 11.5px;
 }
 
-.cc-context-chip button,
+.cc-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-right: 4px;
+  color: inherit;
+}
+
+.cc-chip-label svg {
+  flex-shrink: 0;
+}
+
+.cc-chip-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.cc-chip-label:hover {
+  color: var(--text);
+}
+
 .cc-chip-remove {
   display: inline-flex;
   padding: 2px;
@@ -6162,7 +6201,6 @@ iframe.viz-frame:not(.fill) {
   color: var(--text-faint);
 }
 
-.cc-context-chip button:hover,
 .cc-chip-remove:hover {
   color: var(--text);
   background: var(--bg-hover);
@@ -6204,6 +6242,34 @@ iframe.viz-frame:not(.fill) {
   text-decoration: underline;
   text-decoration-color: var(--text-faint);
   text-underline-offset: 3px;
+}
+
+.cc-queued-more {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* Over the whole panel while something is dragged there. */
+.cc-drop {
+  position: absolute;
+  inset: 6px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  animation: fade-in 0.1s ease;
+}
+
+.cc-drop > * {
+  pointer-events: none;
 }
 .cc-bar {
   display: flex;

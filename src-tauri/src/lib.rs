@@ -1,4 +1,5 @@
 mod agents;
+mod attachments;
 mod automation;
 mod claude;
 mod data;
@@ -267,6 +268,7 @@ pub fn run() {
             fs_ops::read_file_range,
             fs_ops::convert_document,
             agents::agent_that_changed,
+            attachments::dropped_paths,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

@@ -5,10 +5,11 @@
 // with one. `conversationsStore` describes everything that is running, for the
 // dashboard.
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { attachmentFor, attachmentLabel, sameAttachment, type Attachment } from "../lib/attachments";
 import { errorMessage, ipc, type ClaudeInfo } from "../lib/ipc";
 import { toolTarget, toolVerb, type ToolInput } from "../lib/claudeTools";
 import type { ClaudeModel } from "../lib/models";
-import { relative } from "../lib/paths";
+import { basename, relative } from "../lib/paths";
 import { createStore, storage } from "../lib/store";
 import {
   Conversation,
@@ -187,6 +188,7 @@ function create(init: Omit<ConversationInit, "settings">, saved?: SavedMessages 
       items: saved?.items ?? init.items,
       todos: saved?.todos,
       draft: saved?.draft ?? init.draft,
+      attachments: saved?.attachments ?? init.attachments,
     },
     host,
   );
@@ -410,29 +412,30 @@ function buildIdeContext(): { block: string; label: string } | null {
 export async function sendDraft() {
   const conv = active;
   if (!conv) return;
-  const text = conv.state.draft.trim();
-  if (!text) return;
+  const { draft, attachments } = conv.state;
+  const text = draft.trim();
+  if (!text && !attachments.length) return;
   // At once: a second Enter must not send it again.
-  conv.patch({ draft: "" });
+  conv.patch({ draft: "", attachments: [] });
   // Claude Code's commands for its terminal, which it can't run in a session of the SDK.
   if (text === "/login") openSignIn();
   else if (text === "/logout") await signOut();
-  else await deliver(conv, text);
+  else await deliver(conv, text, attachments);
 }
 
 /** Send a message of the app's own, such as "Continue", unless Claude is working already. */
-export async function sendMessage(text: string) {
-  if (active) await deliver(active, text, false);
+export async function sendMessage(text: string, attachments: Attachment[] = []) {
+  if (active) await deliver(active, text, attachments, false);
 }
 
-async function deliver(conv: Conversation, text: string, mayQueue = true) {
+async function deliver(conv: Conversation, text: string, attachments: Attachment[], mayQueue = true) {
   const { saveBeforeSend, includeContext } = claudeStore.get();
   if (saveBeforeSend) {
     await saveAll();
     await Promise.all([flushAllNotebooks(), flushAllJupyter()]);
   }
   if (!mayQueue && conv.state.phase !== "idle") return;
-  const sending = conv.send(text, includeContext ? buildIdeContext() : null);
+  const sending = conv.send(text, attachments, includeContext ? buildIdeContext() : null);
   void saveConversation(conv);
   // Writing in an archived conversation takes it out of the archive.
   if (findEntry(conv.root, conv.id)?.archived) archiveEntry(conv.root, conv.id, false);
@@ -512,6 +515,28 @@ export function setDraft(draft: string) {
   else claudeStore.set({ draft });
 }
 
+/** Add something to the next message, unless it is there already. */
+export function addAttachment(added: Attachment) {
+  const attachments = active?.state.attachments;
+  if (attachments && !attachments.some((a) => sameAttachment(a, added))) active?.patch({ attachments: [...attachments, added] });
+}
+
+async function attach(name: string, attachment: Promise<Attachment>) {
+  try {
+    addAttachment(await attachment);
+  } catch (err) {
+    notify("error", `${name} could not be added`, errorMessage(err));
+  }
+}
+
+/** Add files and folders to the next message. */
+export async function attachPaths(paths: string[]) {
+  for (const path of paths) await attach(basename(path), attachmentFor(path));
+}
+
+export function removeAttachment(removed: Attachment) {
+  active?.patch({ attachments: active.state.attachments.filter((a) => a !== removed) });
+}
 /** Start the session ahead of the first message (hides startup time). */
 export function prewarm() {
   if (claudeStore.get().info?.runtime && projectStore.get().root && authStore.get().signedIn !== false) active?.prewarm();
@@ -527,10 +552,10 @@ export async function newChat() {
   const { root } = projectStore.get();
   if (!root || !active || (active.isEmpty && !active.busy && !active.messages.length)) return;
   const previous = active;
-  // What was typed but not sent moves along.
-  const { draft } = previous.state;
-  if (draft) previous.patch({ draft: "" });
-  activate(create({ root, draft }));
+  // A message that wasn't sent moves along.
+  const { draft, attachments } = previous.state;
+  if (draft || attachments.length) previous.patch({ draft: "", attachments: [] });
+  activate(create({ root, draft, attachments }));
   if (previous.busy) {
     const waiting = previous.state.awaitingPermission;
     notify("info", waiting ? "Waiting for you in the background" : "Still running in the background", previous.title, 6000, {
@@ -545,7 +570,7 @@ export function exportTranscript(): string {
   const root = active?.root ?? "";
   const out: string[] = [];
   for (const it of active?.messages ?? []) {
-    if (it.kind === "user") out.push(`## You\n\n${it.text}`);
+    if (it.kind === "user") out.push(["## You", it.text, it.attachments?.length && `Attached: ${it.attachments.map(attachmentLabel).join(", ")}`].filter(Boolean).join("\n\n"));
     else if (it.kind === "text" && !it.parent) out.push(`## Claude\n\n${it.text}`);
     else if (it.kind === "tool" && !it.parent) out.push(`> ${toolVerb(it.name, it.input)} ${toolTarget(it.name, it.input, (p) => relative(root, p))}`.trim());
   }
@@ -593,8 +618,11 @@ export async function openConversation(id: string): Promise<boolean> {
     conv = live.get(id) ?? create({ id, root, title: entry.title, sessionId: entry.sessionId, at: entry.at, items: [missing] }, saved);
   }
   if (conv.root !== root) return false;
-  // Something typed in a conversation that never started would be lost.
-  if (active?.isEmpty && active.state.draft && !conv.state.draft) conv.patch({ draft: active.state.draft });
+  // A first message that wasn't sent would be lost.
+  if (active?.isEmpty) {
+    const { draft, attachments } = active.state;
+    if ((draft || attachments.length) && !conv.state.draft && !conv.state.attachments.length) conv.patch({ draft, attachments });
+  }
   activate(conv);
   return true;
 }

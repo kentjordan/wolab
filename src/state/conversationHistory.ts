@@ -25,7 +25,7 @@ export interface ConversationEntry {
   todos?: { done: number; total: number };
 }
 
-export interface SavedMessages extends Partial<Pick<ConversationState, "effort" | "permissionMode">> {
+export interface SavedMessages extends Partial<Pick<ConversationState, "attachments" | "effort" | "permissionMode">> {
   items: ChatItem[];
   todos: Todo[];
   draft: string;

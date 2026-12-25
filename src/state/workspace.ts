@@ -137,7 +137,7 @@ export async function resumeConversation(root: string, id: string) {
   // It was cut off before Claude Code had a session to continue: ask again.
   const saved = await loadMessages(root, id).catch(() => null);
   const last = saved?.items.filter((i) => i.kind === "user").pop();
-  if (last?.kind === "user") await sendMessage(last.text);
+  if (last?.kind === "user") await sendMessage(last.text, last.attachments);
 }
 
 export async function restoreLastProject() {

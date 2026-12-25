@@ -1,7 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { PATH_MIME, TAB_MIME } from "../../lib/dragTypes";
+import { ipc } from "../../lib/ipc";
 import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
+  attachPaths,
   awaitedInput,
   claudeStore,
   conversationsStore,
@@ -25,6 +28,7 @@ import {
 import { projectStore } from "../../state/project";
 import { storage } from "../../lib/store";
 import {
+  notify,
   openContextMenu,
   setClaudeDock,
   CHAT_STYLES,
@@ -107,6 +111,8 @@ export function ClaudePanel() {
   const signedOut = useStore(authStore, (s) => s.signedIn === false);
   const DockIcon = (DOCKS.find((d) => d.id === dock) ?? DOCKS[0]).Icon;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const canWrite = !!root && (!info || info.runtime) && !signedOut;
 
   useEffect(() => {
     if (!info) void loadClaudeInfo();
@@ -172,7 +178,7 @@ export function ClaudePanel() {
     ]);
 
   return (
-    <div className={`pane claude-panel dock-${dock} chat-${chatStyle}`}>
+    <div className={`pane claude-panel dock-${dock} chat-${chatStyle}`} onDragEnter={(e) => canWrite && isAttachable(e) && setDragOver(true)}>
       <div className="pane-header cc-header" data-drag-handle title={dock === "floating" ? "Drag to move" : undefined}>
         <span className="cc-title">
           <ClaudeMark size={17} />
@@ -228,6 +234,42 @@ export function ClaudePanel() {
           <Composer />
         </>
       )}
+      {dragOver && <DropZone onDone={() => setDragOver(false)} />}
+    </div>
+  );
+}
+
+/** Files from the explorer, the tabs or the Finder. */
+const isAttachable = (e: DragEvent) => [PATH_MIME, TAB_MIME, "Files"].some((type) => e.dataTransfer.types.includes(type));
+
+async function attachDropped(e: DragEvent) {
+  // Only readable during the event itself.
+  const path = e.dataTransfer.getData(PATH_MIME) || e.dataTransfer.getData(TAB_MIME);
+  // The webview keeps back where dropped files are, so ask the system.
+  const paths = path ? [path] : await ipc.droppedPaths().catch(() => []);
+  if (paths.length) await attachPaths(paths);
+  else notify("info", "This can't be added", "Drop files or folders here.");
+  focusComposer();
+}
+
+/** Covers the panel while something is dragged over it. */
+function DropZone({ onDone }: { onDone: () => void }) {
+  return (
+    <div
+      className="cc-drop"
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={onDone}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDone();
+        void attachDropped(e);
+      }}
+    >
+      <Plus size={20} />
+      Add to your message
     </div>
   );
 }
