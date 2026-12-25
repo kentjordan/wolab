@@ -5,7 +5,7 @@
 // with one. `conversationsStore` describes everything that is running, for the
 // dashboard.
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { attachmentFor, attachmentLabel, sameAttachment, type Attachment, type Lines } from "../lib/attachments";
+import { attachmentFor, attachmentLabel, sameAttachment, savePicture, type Attachment, type Lines } from "../lib/attachments";
 import { errorMessage, ipc, type ClaudeInfo } from "../lib/ipc";
 import { toolTarget, toolVerb, type ToolInput } from "../lib/claudeTools";
 import type { ClaudeModel } from "../lib/models";
@@ -530,14 +530,20 @@ async function attach(name: string, attachment: Promise<Attachment>) {
   }
 }
 
-/** Add files and folders to the next message. */
+/** Add files, folders and pictures to the next message. */
 export async function attachPaths(paths: string[]) {
   for (const path of paths) await attach(basename(path), attachmentFor(path));
+}
+
+/** Add pictures that are not files, e.g. from the clipboard. */
+export async function attachPictures(pictures: Blob[]) {
+  for (const picture of pictures) await attach("This picture", savePicture(picture).then((path) => ({ kind: "picture", path })));
 }
 
 export function removeAttachment(removed: Attachment) {
   active?.patch({ attachments: active.state.attachments.filter((a) => a !== removed) });
 }
+
 /** Start the session ahead of the first message (hides startup time). */
 export function prewarm() {
   if (claudeStore.get().info?.runtime && projectStore.get().root && authStore.get().signedIn !== false) active?.prewarm();

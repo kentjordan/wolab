@@ -268,6 +268,8 @@ pub fn run() {
             fs_ops::read_file_range,
             fs_ops::convert_document,
             agents::agent_that_changed,
+            attachments::save_picture,
+            attachments::read_picture,
             attachments::dropped_paths,
             pty::pty_spawn,
             pty::pty_write,

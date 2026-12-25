@@ -161,6 +161,8 @@ export const ipc = {
     invoke<ArrayBuffer>("read_file_range", { path, offset, length }),
   /** Convert a document (legacy Word/RTF/PowerPoint) into a cached HTML or PDF copy. */
   convertDocument: (path: string, to: "html" | "pdf") => invoke<string>("convert_document", { path, to }),
+  savePicture: (bytes: Uint8Array, extension: string) => invoke<string>("save_picture", bytes, { headers: { extension } }),
+  readPicture: (path: string) => invoke<ArrayBuffer>("read_picture", { path }),
   /** The agent that changed a file at `since` (ISO 8601) or later, as far as its own records show it. */
   agentThatChanged: (path: string, since: string) => invoke<Author>("agent_that_changed", { path, since }),
   /** Where the files are that are being dropped from another app. */

@@ -11,7 +11,7 @@ the SDK on first use). It owns one ``ClaudeSDKClient`` session and speaks JSON
 lines:
 
 stdin (IDE -> bridge)
-    {"type": "user", "id": "<uuid>", "context": "...", "text": "..."}
+    {"type": "user", "id": "<uuid>", "context": "...", "text": "...", "pictures": [{"path": "...", "source": "..."}, ...]}
     {"type": "withdraw", "id": "<uuid>", "request_id": "..."}    (a message Claude has not taken up yet)
     {"type": "permission_response", "id": "...", "behavior": "allow"|"deny",
      "always": bool, "updated_input": {...}, "message": "..."}
@@ -40,6 +40,7 @@ instead; see "Signing in" below.
 from __future__ import annotations
 
 import asyncio
+import base64
 import codecs
 import dataclasses
 import importlib.util
@@ -315,11 +316,30 @@ def model_to_dict(model: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+PICTURE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+
 async def user_message(cmd: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
-    """The user's message as the SDK takes it. The text comes last: Claude Code
-    looks for commands and mentioned files only there."""
-    content = [{"type": "text", "text": text} for text in (cmd.get("context"), cmd.get("text")) if text]
+    """The user's message as the SDK takes it. A picture's ``source`` is the
+    file it was copied from. The text comes last: Claude Code looks for commands
+    and mentioned files only there."""
+    content: list[dict[str, Any]] = []
+    for picture in cmd.get("pictures") or []:
+        path = Path(picture["path"])
+        source = picture.get("source") or path
+        try:
+            data = base64.b64encode(path.read_bytes()).decode("ascii")
+        except OSError:
+            content.append({"type": "text", "text": f"[The picture {source} is no longer there]"})
+            continue
+        media_type = PICTURE_TYPES.get(path.suffix, "image/png")
+        content.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}})
+        content.append({"type": "text", "text": f"[Image source: {source}]"})
+    for text in (cmd.get("context"), cmd.get("text")):
+        if text:
+            content.append({"type": "text", "text": text})
     yield {"type": "user", "uuid": cmd["id"], "message": {"role": "user", "content": content}, "parent_tool_use_id": None}
+
 
 async def main() -> None:
     cfg: dict[str, Any] = json.loads(os.environ.get("AN_BRIDGE_OPTIONS") or "{}")

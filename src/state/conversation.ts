@@ -616,6 +616,7 @@ export class Conversation {
         id: message.id,
         context: context?.block,
         text: [text, attachmentText(attachments, this.root)].filter(Boolean).join("\n\n"),
+        pictures: attachments.filter((a) => a.kind === "picture"),
       });
     if (this.state.phase !== "idle") {
       this.patch({ queue: [...this.state.queue, message] });

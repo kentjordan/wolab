@@ -26,7 +26,7 @@ import {
   Wrench,
   Info,
 } from "../icons";
-import { AttachmentChip } from "./Attachments";
+import { AttachmentChip, Picture } from "./Attachments";
 import { ApprovalDecision, PlanDecision } from "./Decision";
 import { QuestionCard } from "./QuestionCard";
 import { ConversationScope, useRel, useRespond } from "./scope";
@@ -85,6 +85,7 @@ export const ChatItemView = memo(function ChatItemView({
   switch (item.kind) {
     case "user": {
       const attachments = item.attachments ?? [];
+      const chips = attachments.filter((a) => a.kind !== "picture");
       return (
         <div className="msg user">
           <div className="msg-author">
@@ -92,13 +93,14 @@ export const ChatItemView = memo(function ChatItemView({
             <span className="msg-name">You</span>
           </div>
           {item.text && <div className="msg-user-text">{item.text}</div>}
-          {attachments.length > 0 && (
+          {chips.length > 0 && (
             <div className="msg-attached">
-              {attachments.map((a, i) => (
+              {chips.map((a, i) => (
                 <AttachmentChip key={i} attachment={a} />
               ))}
             </div>
           )}
+          {attachments.map((a) => a.kind === "picture" && <Picture key={a.path} path={a.path} />)}
           {item.contextLabel && <div className="msg-context">with context · {item.contextLabel}</div>}
         </div>
       );

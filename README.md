@@ -61,7 +61,7 @@ src-tauri/src/                Rust backend
   marimo.rs, http.rs          one marimo server per project + proxy to its host API
   jupyter.rs, data.rs         sidecars for Jupyter and for data files (JSON lines)
   claude.rs                   Claude sessions and `claude auth` (process + JSON lines)
-  attachments.rs              files dropped from other apps
+  attachments.rs              pictures and dropped files for Claude
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   templates.rs                new projects
@@ -113,9 +113,9 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   `arrange_cells`, `open_visualization` and `open_file` (the name `ide` is reserved by
   Claude Code). Your own MCP servers can be enabled in the `/` menu.
 - **Messages.** What you send while Claude works waits in Claude Code's own queue; until it is
-  taken up, you can edit it, remove it or send it at once. Files and folders can be dropped
-  into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`). They are sent as
-  text that Claude Code expands.
+  taken up, you can edit it, remove it or send it at once. Files, folders and pictures can be
+  dropped or pasted into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`).
+  Pictures are sent as pictures, everything else as text that Claude Code expands.
 - **Processes.** Children run in their own process groups and are stopped on exit (including
   SIGTERM/SIGINT) and when the UI reloads. marimo servers are recorded in a registry, so a
   later launch ends any left behind by a killed instance. Variables identifying a parent

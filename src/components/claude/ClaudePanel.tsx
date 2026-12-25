@@ -5,6 +5,7 @@ import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
   attachPaths,
+  attachPictures,
   awaitedInput,
   claudeStore,
   conversationsStore,
@@ -239,16 +240,19 @@ export function ClaudePanel() {
   );
 }
 
-/** Files from the explorer, the tabs or the Finder. */
+/** Files from the explorer, the tabs or the Finder, and pictures from other apps. */
 const isAttachable = (e: DragEvent) => [PATH_MIME, TAB_MIME, "Files"].some((type) => e.dataTransfer.types.includes(type));
 
 async function attachDropped(e: DragEvent) {
   // Only readable during the event itself.
   const path = e.dataTransfer.getData(PATH_MIME) || e.dataTransfer.getData(TAB_MIME);
+  const files = Array.from(e.dataTransfer.files);
   // The webview keeps back where dropped files are, so ask the system.
   const paths = path ? [path] : await ipc.droppedPaths().catch(() => []);
+  const pictures = files.filter((f) => f.type.startsWith("image/"));
   if (paths.length) await attachPaths(paths);
-  else notify("info", "This can't be added", "Drop files or folders here.");
+  else if (pictures.length) await attachPictures(pictures);
+  else notify("info", "This can't be added", "Drop files, folders or pictures here.");
   focusComposer();
 }
 

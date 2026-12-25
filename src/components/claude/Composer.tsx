@@ -10,6 +10,7 @@ import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
   attachPaths,
+  attachPictures,
   claudeStore,
   editQueued,
   exportTranscript,
@@ -56,7 +57,7 @@ import {
   Wand2,
   X,
 } from "../icons";
-import { AttachmentChip } from "./Attachments";
+import { AttachmentChip, PictureThumb } from "./Attachments";
 import { addToMessage } from "./addLines";
 import { focusComposer } from "./focus";
 
@@ -104,6 +105,8 @@ export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const busy = phase !== "idle";
+  const chips = attachments.filter((a) => a.kind !== "picture");
+  const pictures = attachments.filter((a) => a.kind === "picture");
   const canSend = !!draft.trim() || attachments.length > 0;
   // The active file's chip doesn't repeat what was added from it.
   const isAdded = (lines?: Lines) => !!active && attachments.some((a) => sameAttachment(a, { kind: "file", path: active, lines }));
@@ -153,7 +156,7 @@ export function Composer() {
       {menu === "model" && <ModelMenu />}
       <div className="cc-composer">
         {queued && <Queue />}
-        {(showActive || attachments.length > 0) && (
+        {(showActive || chips.length > 0) && (
           <div className="cc-context">
             {showActive && (
               <span className="cc-chip" title="The active file, selection and open tabs are shared with Claude">
@@ -166,8 +169,15 @@ export function Composer() {
                 </button>
               </span>
             )}
-            {attachments.map((a, i) => (
+            {chips.map((a, i) => (
               <AttachmentChip key={i} attachment={a} onRemove={() => removeAttachment(a)} />
+            ))}
+          </div>
+        )}
+        {pictures.length > 0 && (
+          <div className="cc-pictures">
+            {pictures.map((p) => (
+              <PictureThumb key={p.path} path={p.path} onRemove={() => removeAttachment(p)} />
             ))}
           </div>
         )}
@@ -177,6 +187,13 @@ export function Composer() {
           rows={1}
           placeholder={busy ? "Add a message for Claude…" : "Ask Claude"}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={(e) => {
+            const copied = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+            // Tables and formatted text come with a picture of themselves.
+            if (!copied.length || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            void attachPictures(copied);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
