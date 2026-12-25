@@ -35,19 +35,3 @@ export function diffLines(oldText: string, newText: string): DiffOp[] {
   while (j < m) ops.push({ type: "add", text: b[j++] });
   return ops;
 }
-
-/** 1-based inclusive line ranges of `newText` that were added or changed. */
-export function addedLineRanges(oldText: string, newText: string): [number, number][] {
-  const ranges: [number, number][] = [];
-  let line = 0;
-  for (const op of diffLines(oldText, newText)) {
-    if (op.type === "del") continue;
-    line++;
-    if (op.type === "add") {
-      const last = ranges[ranges.length - 1];
-      if (last && last[1] === line - 1) last[1] = line;
-      else ranges.push([line, line]);
-    }
-  }
-  return ranges;
-}

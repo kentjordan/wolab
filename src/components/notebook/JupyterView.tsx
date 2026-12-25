@@ -1,7 +1,6 @@
 // Native Jupyter (.ipynb) notebook UI on top of a Jupyter server (see state/jupyter.ts).
 // Shares the look of the marimo notebook view (nb-* styles).
 import { memo, useCallback, useContext, useMemo, useRef, useState, type MouseEvent } from "react";
-import { addedLineRanges } from "../../lib/lineDiff";
 import { ansiToHtml, stripAnsi } from "../../lib/ansi";
 import { monacoLanguage } from "../../lib/fileKinds";
 import { bestMime, sourceHidden, vizOf, type JCell } from "../../lib/nbformat";
@@ -21,9 +20,9 @@ import { Markdown } from "../common/Markdown";
 import { VizOutput } from "../viz/VizOutput";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
+import { ChangeBar, changeLabel, changeSummary, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { PythonError, type CellRef } from "./ErrorCard";
-import { CellDiff, changeLabel, changeSummary } from "./NotebookView";
 import { OutputView } from "./Outputs";
 import { enterCell, useCellNavigation } from "./scrolling";
 import {
@@ -406,18 +405,24 @@ const JCellView = memo(function JCellView({
   duration?: number;
 }) {
   const { grab, step } = useContext(CellMoveContext);
-  const [showDiff, setShowDiff] = useState(false);
-  const [editingMd, setEditingMd] = useState(false);
   const id = cell.id;
   const isCode = cell.type === "code";
   const isMd = cell.type === "markdown";
-  const changedLines = useMemo(() => (change ? addedLineRanges(change.prevSource, cell.source) : undefined), [change, cell.source]);
+  const hidden = !isMd && sourceHidden(cell);
+  // The diff opens a collapsed cell, and the text of a Markdown cell.
+  const [showDiff, setShowDiff] = useDiffShown(change, !isMd && !hidden);
+  const collapsed = hidden && !(change?.kind === "changed" && showDiff);
+  const [editingMd, setEditingMd] = useState(false);
+  const closeMd = useCallback(() => {
+    setEditingMd(false);
+    setShowDiff(null);
+  }, [setShowDiff]);
   const hasError = cell.outputs.some((o) => o.output_type === "error");
   const status = runState ?? (edited ? "edited" : hasError ? "error" : cell.executionCount != null ? "done" : "idle");
 
   const run = useCallback(
     (advance: boolean) => {
-      if (cell.type === "markdown") setEditingMd(false);
+      if (cell.type === "markdown") closeMd();
       void session.run([id]);
       if (!advance) return;
       const cells = session.state.cells;
@@ -425,25 +430,24 @@ const JCellView = memo(function JCellView({
       if (next) onEnter(next.id);
       else onAdd(id, "code");
     },
-    [session, id, cell.type, onEnter, onAdd],
+    [session, id, cell.type, onEnter, onAdd, closeMd],
   );
   const onChange = useCallback((v: string) => session.setSource(id, v), [session, id]);
   const onCellFocus = useCallback(() => onFocus(id), [onFocus, id]);
   const onEscape = useCallback(() => {
-    setEditingMd(false);
+    if (isMd) closeMd();
     onFocus(null);
-  }, [onFocus]);
-  const collapsed = !isMd && sourceHidden(cell);
+  }, [isMd, closeMd, onFocus]);
   const onCollapse = useCallback(
-    (hidden: boolean) => {
+    (hide: boolean) => {
       // Collapsed Markdown is the rendered text.
-      if (isMd) setEditingMd(false);
-      else session.setSourceHidden(id, hidden);
+      closeMd();
+      if (!isMd && hide !== hidden) session.setSourceHidden(id, hide);
     },
-    [session, id, isMd],
+    [session, id, isMd, hidden, closeMd],
   );
 
-  const showMdEditor = isMd && (editingMd || !cell.source.trim());
+  const showMdEditor = isMd && (editingMd || !cell.source.trim() || (change?.kind === "changed" && showDiff));
 
   return (
     <>
@@ -501,56 +505,40 @@ const JCellView = memo(function JCellView({
               <Trash size={12} />
             </button>
           </div>
-          {change && (
-            <div className="nb-cell-meta nb-agent-row">
-              <span className="nb-agent-badge">
-                <Sparkles size={11} /> {changeLabel(change.by, change.kind === "added" ? "added" : "edited")}
-              </span>
-              {change.kind === "changed" && (
-                <button className="link-btn" onClick={() => setShowDiff(!showDiff)}>
-                  {showDiff ? "Hide diff" : "Show diff"}
-                </button>
-              )}
-              <button className="link-btn" onClick={() => session.revertChange(id)}>
-                Revert
-              </button>
-              <button className="link-btn" onClick={() => session.acceptChange(id)}>
-                Accept
-              </button>
-            </div>
-          )}
-          {isMd && !showMdEditor ? (
-            <div
-              className="jnb-markdown"
-              title="Double-click to edit"
-              tabIndex={0}
-              onDoubleClick={() => setEditingMd(true)}
-              onFocus={onCellFocus}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.target !== e.currentTarget) return;
-                e.preventDefault();
-                if (e.shiftKey) run(true);
-                else setEditingMd(true);
-              }}
-            >
-              <Markdown text={cell.source} />
-            </div>
-          ) : (
-            <CodeBox
-              cellId={id}
-              code={cell.source}
-              language={isCode ? language : isMd ? "markdown" : "plaintext"}
-              collapsed={collapsed}
-              onCollapse={onCollapse}
-              changedLines={changedLines}
-              autoFocus={(focused && !cell.source) || (isMd && editingMd)}
-              onChange={onChange}
-              onRun={run}
-              onFocus={onCellFocus}
-              onEscape={onEscape}
-            />
-          )}
-          {change && showDiff && change.kind === "changed" && <CellDiff before={change.prevSource} after={cell.source} />}
+          <div className="nb-source">
+            {isMd && !showMdEditor ? (
+              <div
+                className="jnb-markdown"
+                title="Double-click to edit"
+                tabIndex={0}
+                onDoubleClick={() => setEditingMd(true)}
+                onFocus={onCellFocus}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+                  e.preventDefault();
+                  if (e.shiftKey) run(true);
+                  else setEditingMd(true);
+                }}
+              >
+                <Markdown text={cell.source} />
+              </div>
+            ) : (
+              <CodeBox
+                cellId={id}
+                code={cell.source}
+                language={isCode ? language : isMd ? "markdown" : "plaintext"}
+                collapsed={collapsed}
+                onCollapse={onCollapse}
+                before={change && (showDiff || change.kind === "added") ? change.prevSource : undefined}
+                autoFocus={(focused && !cell.source) || (isMd && editingMd)}
+                onChange={onChange}
+                onRun={run}
+                onFocus={onCellFocus}
+                onEscape={onEscape}
+              />
+            )}
+            {change && <ChangeBar change={change} diff={showDiff} onDiff={setShowDiff} onRevert={() => session.revertChange(id)} onAccept={() => session.acceptChange(id)} />}
+          </div>
           {isCode && (
             <Guard what="This output" place="line" retryOn={cell.outputs}>
               <JupyterOutputs cell={cell} session={session} />

@@ -87,7 +87,8 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
 - **Live edits.** A change made outside (by Claude, a script, git) is merged into the open
   notebook: `lib/cellMatch.ts` finds out which cell is which, `lib/notebookMerge.ts` combines
   it with your unsaved edits. Cells, editors, charts and the scroll position stay as they
-  are; changed cells show a diff with Revert and Accept. A file that is broken or half
+  are. A changed cell shows the diff in its own editor (`notebook/inlineDiff.ts`), with
+  Revert and Accept floating at the lower edge of its code. A file that is broken or half
   written is reported above the notebook and not taken over.
 - **Visualizations.** Plotly, Vega-Lite (Altair), Bokeh and other HTML outputs render in an
   `allow-scripts` sandbox with an opaque origin (bundled libraries, offline); images render

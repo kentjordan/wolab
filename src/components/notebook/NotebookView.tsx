@@ -1,7 +1,6 @@
 // Native notebook UI on top of a marimo kernel (see state/notebook.ts).
 import { memo, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { addedLineRanges, diffLines } from "../../lib/lineDiff";
 import { useStore } from "../../lib/store";
 import { getNotebookSession, SETUP_CELL, specsFromMedia, type NbConsole, type NbError, type NbMedia, type NotebookSession } from "../../state/notebook";
 import { marimoStore, notebookUrl } from "../../state/marimo";
@@ -9,6 +8,7 @@ import { ensureServer } from "../../state/marimo";
 import { Guard } from "../common/Guard";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
+import { ChangeBar, changeLabel, changeSummary, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { ConsoleTraceback, MarimoError, SkippedNote } from "./MarimoErrors";
 import { ConsoleView, OutputView, type CellOutput } from "./Outputs";
@@ -296,12 +296,13 @@ const CellView = memo(function CellView({
   const runtimeId = useStore(session.store, (s) => s.runtimeId);
   // Re-derive status whenever the inputs above change.
   const status = useMemo(() => session.cellStatus(cellId), [session, cellId, cell, local, latest, shown, runtimeId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [showDiff, setShowDiff] = useState(false);
   const { grab, step } = useContext(CellMoveContext);
 
   const code = local ?? cell?.code ?? "";
-  const collapsed = !!cell?.config?.hide_code;
-  const changedLines = useMemo(() => (change ? addedLineRanges(change.prevCode, code) : undefined), [change, code]);
+  const hidden = !!cell?.config?.hide_code;
+  const [showDiff, setShowDiff] = useDiffShown(change, !hidden);
+  // The diff opens a collapsed cell.
+  const collapsed = hidden && !(change?.kind === "changed" && showDiff);
 
   const run = useCallback(
     (advance: boolean) => {
@@ -318,7 +319,13 @@ const CellView = memo(function CellView({
   const onChange = useCallback((v: string) => session.setCode(cellId, v), [session, cellId]);
   const onCellFocus = useCallback(() => onFocus(cellId), [onFocus, cellId]);
   const onEscape = useCallback(() => onFocus(null), [onFocus]);
-  const onCollapse = useCallback((hide_code: boolean) => void session.setCellConfig(cellId, { hide_code }), [session, cellId]);
+  const onCollapse = useCallback(
+    (hide_code: boolean) => {
+      setShowDiff(null);
+      if (hide_code !== hidden) void session.setCellConfig(cellId, { hide_code });
+    },
+    [session, cellId, hidden, setShowDiff],
+  );
 
   if (!cell) return null;
   const error: NbError | undefined = shown?.outcome?.kind === "failed" ? shown.outcome.error : undefined;
@@ -364,38 +371,22 @@ const CellView = memo(function CellView({
               <Trash size={12} />
             </button>
           </div>
-          {change && (
-            <div className="nb-cell-meta nb-agent-row">
-              <span className="nb-agent-badge">
-                <Sparkles size={11} /> {changeLabel(change.by, change.kind === "added" ? "added" : "edited")}
-              </span>
-              {change.kind === "changed" && (
-                <button className="link-btn" onClick={() => setShowDiff(!showDiff)}>
-                  {showDiff ? "Hide diff" : "Show diff"}
-                </button>
-              )}
-              <button className="link-btn" onClick={() => void session.revertChange(cellId)}>
-                Revert
-              </button>
-              <button className="link-btn" onClick={() => session.acceptChange(cellId)}>
-                Accept
-              </button>
-            </div>
-          )}
-          <CodeBox
-            cellId={cellId}
-            code={code}
-            collapsed={collapsed}
-            onCollapse={onCollapse}
-            label={/^\s*mo\.md\(/.test(code) ? "Markdown" : undefined}
-            changedLines={changedLines}
-            autoFocus={focused && !cell.code}
-            onChange={onChange}
-            onRun={run}
-            onFocus={onCellFocus}
-            onEscape={onEscape}
-          />
-          {change && showDiff && change.kind === "changed" && <CellDiff before={change.prevCode} after={code} />}
+          <div className="nb-source">
+            <CodeBox
+              cellId={cellId}
+              code={code}
+              collapsed={collapsed}
+              onCollapse={onCollapse}
+              label={/^\s*mo\.md\(/.test(code) ? "Markdown" : undefined}
+              before={change && (showDiff || change.kind === "added") ? change.prevCode : undefined}
+              autoFocus={focused && !cell.code}
+              onChange={onChange}
+              onRun={run}
+              onFocus={onCellFocus}
+              onEscape={onEscape}
+            />
+            {change && <ChangeBar change={change} diff={showDiff} onDiff={setShowDiff} onRevert={() => void session.revertChange(cellId)} onAccept={() => session.acceptChange(cellId)} />}
+          </div>
           {error && <MarimoError session={session} cellId={cellId} error={error} />}
           {skipped && <SkippedNote session={session} cellId={cellId} outcome={skipped} />}
           <Guard what="This output" place="line" retryOn={output}>
@@ -457,28 +448,4 @@ function isPureViz(media: NbMedia) {
     return /^<iframe[\s\S]*<\/iframe>$/.test(html) || /^<marimo-(plotly|vega)/.test(html) || /^<marimo-ui-element[^>]*>\s*<marimo-(plotly|vega)/.test(html);
   }
   return true;
-}
-
-/** Who changed a cell: Claude, or an edit to the file made outside the IDE. */
-export function changeLabel(by: "claude" | "external", what: "added" | "edited" | "deleted") {
-  return by === "claude" ? `Claude ${what} this cell` : `${what[0].toUpperCase()}${what.slice(1)} outside the IDE`;
-}
-
-export function changeSummary(by: "claude" | "external" | undefined, count: number) {
-  const cells = `${count} cell${count === 1 ? "" : "s"}`;
-  return by === "claude" ? `Claude changed ${cells}.` : `${cells} changed outside the IDE.`;
-}
-
-export function CellDiff({ before, after }: { before: string; after: string }) {
-  const ops = useMemo(() => diffLines(before, after), [before, after]);
-  return (
-    <div className="diff-block nb-diff">
-      {ops.map((op, i) => (
-        <div key={i} className={`diff-line ${op.type === "add" ? "add" : op.type === "del" ? "del" : ""}`}>
-          <span className="diff-sign">{op.type === "add" ? "+" : op.type === "del" ? "−" : " "}</span>
-          {op.text || " "}
-        </div>
-      ))}
-    </div>
-  );
 }

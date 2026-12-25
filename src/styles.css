@@ -4666,17 +4666,52 @@ body.dragging-window iframe {
 .cell-diff-gutter {
   background: var(--success);
   width: 3px !important;
-  margin-left: 2px;
 }
 
-/* Agent review links sit next to the badge; the right side is kept clear for
-   the floating cell toolbar. */
-.nb-agent-row {
-  padding-right: 150px;
+.cell-diff-removed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: rgba(239, 107, 107, 0.14);
 }
 
-.nb-agent-row .link-btn {
-  margin-left: 4px;
+.cell-diff-removed-margin {
+  background: linear-gradient(var(--danger), var(--danger)) no-repeat right 3px top / 3px 100%;
+}
+
+/* The buttons of a changed cell float at the lower edge of its code. Scrolled
+   past that, they stay at the bottom of the notebook. */
+.nb-change {
+  position: sticky;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  height: 27px;
+  pointer-events: none;
+}
+
+.nb-change-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin-top: -5px;
+  padding: 0 5px 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.nb-change-bar .nb-agent-badge {
+  margin-right: 6px;
+}
+
+.nb-change-bar .btn {
+  border-radius: 999px;
 }
 
 .nb-cell-actions {
@@ -4801,10 +4836,6 @@ body.dragging-window iframe {
   text-decoration: line-through;
   color: var(--text-muted);
   white-space: pre-wrap;
-}
-
-.nb-diff {
-  margin-top: 6px;
 }
 
 .nb-banner {

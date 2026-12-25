@@ -3,14 +3,15 @@ import { memo, useEffect, useRef, useState } from "react";
 import { minimalEdit, monaco } from "../../lib/monaco";
 import { useStore } from "../../lib/store";
 import { uiStore } from "../../state/ui";
+import { InlineDiff } from "./inlineDiff";
 
 export interface CellEditorProps {
   cellId: string;
   code: string;
   /** Monaco language (default python). */
   language?: string;
-  /** Lines (1-based, inclusive ranges) to highlight as changed by an external edit. */
-  changedLines?: [number, number][];
+  /** The code before a change from outside, to show what is different ("" for a new cell). */
+  before?: string;
   autoFocus?: boolean;
   onChange: (code: string) => void;
   onRun: (advance: boolean) => void;
@@ -27,10 +28,10 @@ const LINE_HEIGHT = 19;
 /** Numbers the editors: cell ids are only unique within one notebook. */
 let editorCount = 0;
 
-export const CellEditor = memo(function CellEditor({ cellId, code, language = "python", changedLines, autoFocus, onChange, onRun, onFocus, onEscape, onFold, focusKey }: CellEditorProps) {
+export const CellEditor = memo(function CellEditor({ cellId, code, language = "python", before, autoFocus, onChange, onRun, onFocus, onEscape, onFold, focusKey }: CellEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
-  const decorations = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  const diffRef = useRef<InlineDiff | null>(null);
   const handlers = useRef({ onChange, onRun, onFocus, onEscape, onFold });
   handlers.current = { onChange, onRun, onFocus, onEscape, onFold };
   const applyingExternal = useRef(false);
@@ -69,7 +70,7 @@ export const CellEditor = memo(function CellEditor({ cellId, code, language = "p
       stickyScroll: { enabled: false },
     });
     editorRef.current = editor;
-    decorations.current = editor.createDecorationsCollection();
+    diffRef.current = new InlineDiff(editor);
 
     const layout = () => {
       if (!host.clientWidth) return; // behind another tab
@@ -139,6 +140,7 @@ export const CellEditor = memo(function CellEditor({ cellId, code, language = "p
       changeSub.dispose();
       focusSub.dispose();
       for (const action of actions) action.dispose();
+      diffRef.current?.dispose();
       editor.dispose();
       model.dispose();
     };
@@ -162,14 +164,8 @@ export const CellEditor = memo(function CellEditor({ cellId, code, language = "p
   }, [code]);
 
   useEffect(() => {
-    const ranges = changedLines ?? [];
-    decorations.current?.set(
-      ranges.map(([start, end]) => ({
-        range: new monaco.Range(start, 1, end, 1),
-        options: { isWholeLine: true, className: "cell-diff-added", linesDecorationsClassName: "cell-diff-gutter" },
-      })),
-    );
-  }, [changedLines]);
+    diffRef.current?.show(before ?? null, code);
+  }, [before, code, cellId, language]);
 
   // Monaco themes are global; this keeps cells right if only notebooks are open.
   useEffect(() => {
