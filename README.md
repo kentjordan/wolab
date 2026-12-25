@@ -39,6 +39,19 @@ because macOS stores a web view's data per app.
 - **Icon.** The source is `public/wolab.svg`. Export it as a 1024 px PNG and run
   `npx tauri icon <file>.png`.
 
+## Release (macOS)
+
+1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. `rustup target add x86_64-apple-darwin` (once), then `npm run dmg`. It makes one disk image
+   for Apple Silicon and Intel:
+   `src-tauri/target/universal-apple-darwin/release/bundle/wolab_<version>_universal.dmg`.
+3. `gh release create v<version> <disk image>`
+
+wolab is signed ad hoc and not notarized, so macOS blocks a downloaded copy until it is
+allowed under System Settings → Privacy & Security. To avoid that, sign it with a
+*Developer ID Application* certificate (`signingIdentity` in `tauri.conf.json`) and
+[pass Apple's credentials to the build](https://v2.tauri.app/distribute/sign/macos/).
+
 ## Architecture
 
 ```
