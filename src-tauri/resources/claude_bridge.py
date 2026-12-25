@@ -210,6 +210,7 @@ try:
         ClaudeSDKClient,
         PermissionResultAllow,
         PermissionResultDeny,
+        ProcessError,
         ResultMessage,
         StreamEvent,
         SystemMessage,
@@ -513,11 +514,8 @@ async def main() -> None:
             async for message in client.receive_messages():
                 emit(message_to_dict(message))
         except Exception as exc:
-            emit({"type": "bridge_error", "fatal": True, "message": f"Claude Code stopped: {exc}"})
-        finally:
-            emit({"type": "bridge_closed"})
-
-    pump_task = asyncio.create_task(pump())
+            why = f" unexpectedly (exit code {exc.exit_code})." if isinstance(exc, ProcessError) else f": {exc}"
+            emit({"type": "bridge_error", "fatal": True, "message": f"Claude Code stopped{why}"})
 
     def reply(cmd: dict[str, Any], ok: bool, **extra: Any) -> None:
         if cmd.get("request_id"):
@@ -544,41 +542,46 @@ async def main() -> None:
         except Exception as exc:
             reply(cmd, False, error=str(exc))
 
-    reader = await stdin_lines()
     background: set[asyncio.Task[None]] = set()
-    while True:
-        line = await reader.readline()
-        if not line:
-            break
-        try:
-            cmd = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        kind = cmd.get("type")
-        if kind == "user":
-            try:
-                await client.query(cmd.get("text") or "")
-            except Exception as exc:
-                emit({"type": "bridge_error", "message": f"Could not send the message: {exc}"})
-        elif kind == "ide_action_result":
-            waiter = ide_waiters.get(cmd.get("id", ""))
-            if waiter is not None and not waiter.done():
-                waiter.set_result(cmd)
-        elif kind == "permission_response":
-            fut = pending.get(cmd.get("id", ""))
-            if fut is not None and not fut.done():
-                fut.set_result(cmd)
-        else:
-            task = asyncio.create_task(run_control(cmd))
-            background.add(task)
-            task.add_done_callback(background.discard)
 
-    # stdin closed: the IDE ended the session.
-    pump_task.cancel()
+    async def take_commands() -> None:
+        reader = await stdin_lines()
+        while line := await reader.readline():
+            try:
+                cmd = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            kind = cmd.get("type")
+            if kind == "user":
+                try:
+                    await client.query(cmd.get("text") or "")
+                except Exception as exc:
+                    emit({"type": "bridge_error", "message": f"Could not send the message: {exc}"})
+            elif kind == "ide_action_result":
+                waiter = ide_waiters.get(cmd.get("id", ""))
+                if waiter is not None and not waiter.done():
+                    waiter.set_result(cmd)
+            elif kind == "permission_response":
+                fut = pending.get(cmd.get("id", ""))
+                if fut is not None and not fut.done():
+                    fut.set_result(cmd)
+            else:
+                task = asyncio.create_task(run_control(cmd))
+                background.add(task)
+                task.add_done_callback(background.discard)
+
+    # Until the IDE closes stdin, or Claude Code ends or can't be understood any
+    # more. Then it must not go on working unseen.
+    tasks = [asyncio.create_task(pump()), asyncio.create_task(take_commands())]
+    finished, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    for task in tasks:
+        task.cancel()
     try:
         await client.disconnect()
     except Exception:
         pass
+    for task in finished:
+        task.result()
 
 
 if __name__ == "__main__":

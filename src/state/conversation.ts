@@ -174,7 +174,6 @@ function describeTool(name: string, input: ToolInput, root: string) {
   return `${toolVerb(name, input)} ${toolTarget(name, input, (p) => relative(root, p))}`.trim();
 }
 
-/** What the user is asked for, as the current activity. */
 /** Why a request to Claude failed, by its HTTP status (none: there was no answer at all). */
 function requestProblem(status: unknown): string {
   if (typeof status !== "number") return "No connection to Claude.";
@@ -183,6 +182,7 @@ function requestProblem(status: unknown): string {
   return `Claude's servers report error ${status}.`;
 }
 
+/** What the user is asked for, as the current activity. */
 function waitingFor(toolName: string, input?: ToolInput): string {
   if (toolName === "AskUserQuestion") return "Waiting for your answer";
   if (toolName === "ExitPlanMode") return "Waiting for you to review the plan";
@@ -836,9 +836,15 @@ export class Conversation {
           this.settleReady(new SessionGoneError());
           break;
         }
-        this.notice("error", message);
-        if (!msg.fatal) break;
+        if (!msg.fatal) {
+          this.notice("error", message);
+          break;
+        }
+        // The process is about to end. The next message starts another one.
         this.failureShown = true;
+        this.restartNeeded = true;
+        this.finishStreaming("error");
+        this.upsert({ kind: "notice", id: `notice-${Date.now()}-${++noticeCounter}`, level: "error", text: message, failed: this.state.phase === "working" });
         if (this.state.phase !== "idle") this.endTurn();
         this.settleReady(new Error(message));
         break;
