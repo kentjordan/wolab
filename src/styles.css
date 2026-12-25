@@ -3977,11 +3977,58 @@ button.diffstat:hover:not(:disabled) {
   color: var(--text-faint);
 }
 
-/* New project dialog */
+/* New project dialog: its files on the left, the form on the right */
 .np-modal {
-  width: min(480px, 92vw);
-  gap: 14px;
-  padding: 18px;
+  flex-direction: row;
+  gap: 0;
+  width: min(780px, 94vw);
+  max-height: 86vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.np-files {
+  flex: 0 0 292px;
+  margin: 0;
+  padding: 16px 14px;
+  overflow: auto;
+  list-style: none;
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: 12px;
+}
+
+.np-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  white-space: nowrap;
+}
+
+.np-files .np-root {
+  font-weight: 600;
+}
+
+.np-root span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.np-note {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.np-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  overflow: auto;
 }
 
 .np-head {
@@ -4005,9 +4052,15 @@ button.diffstat:hover:not(:disabled) {
 
 .np-form,
 .np-progress {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.np-main .modal-buttons {
+  margin-top: auto;
+  padding-top: 8px;
 }
 
 .np-field {
@@ -4061,35 +4114,6 @@ button.diffstat:hover:not(:disabled) {
 
 .np-location .btn {
   height: 32px;
-}
-
-.np-preview {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.np-preview code {
-  font-size: 11px;
-  color: var(--text);
-}
-
-.np-creates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.np-chip {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--bg-hover);
-  border: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 .np-warn,

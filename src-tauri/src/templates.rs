@@ -56,6 +56,24 @@ pub fn project_template_tools() -> TemplateTools {
     }
 }
 
+/// What a new project will contain. Folders end with a slash.
+#[tauri::command]
+pub fn project_template_files(template: Template) -> Vec<&'static str> {
+    let uv = env::which("uv").is_some();
+    let mut files: Vec<_> = files_for(template, "")
+        .into_iter()
+        .chain(agent_files(template, "", uv))
+        .map(|(file, _)| file)
+        .collect();
+    if template != Template::Empty {
+        files.push(".venv/");
+        if uv {
+            files.push("uv.lock");
+        }
+    }
+    files
+}
+
 /// `base`, or `base-2`, `base-3`… : the first name not taken in `parent`.
 #[tauri::command]
 pub fn suggest_project_name(parent: String, base: String) -> String {

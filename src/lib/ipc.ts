@@ -139,6 +139,8 @@ export const ipc = {
   jupyterSend: (message: string) => invoke<void>("jupyter_send", { message }),
   jupyterStop: () => invoke<void>("jupyter_stop"),
   projectTemplateTools: () => invoke<TemplateTools>("project_template_tools"),
+  /** What a new project will contain. Folders end with a slash. */
+  projectTemplateFiles: (template: ProjectTemplate) => invoke<string[]>("project_template_files", { template }),
   suggestProjectName: (parent: string, base: string) => invoke<string>("suggest_project_name", { parent, base }),
   createProject: (parent: string, name: string, template: ProjectTemplate, onEvent: Channel<SetupEvent>) =>
     invoke<CreatedProject>("create_project", { parent, name, template, onEvent }),

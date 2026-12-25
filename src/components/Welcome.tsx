@@ -22,6 +22,7 @@ import {
   templateInfo,
 } from "../state/newProject";
 import { ClaudeMark } from "./claude/ClaudeMark";
+import { ProjectFiles } from "./ProjectFiles";
 import {
   BookOpenText,
   Check,
@@ -182,6 +183,7 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
   const log = useStore(newProjectStore, (s) => s.log);
   const error = useStore(newProjectStore, (s) => s.error);
   const tools = useStore(newProjectStore, (s) => s.tools);
+  const files = useStore(newProjectStore, (s) => s.files);
   const info = templateInfo(template);
   const Icon = TEMPLATE_ICON[template];
 
@@ -248,124 +250,113 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
           if (e.key === "Escape" && !busy) closeNewProject();
         }}
       >
-        <div className="np-head">
-          <span className={`template-icon tpl-${template}`}>
-            <Icon size={17} />
-          </span>
-          <div className="np-head-text">
-            <div className="modal-title">New project · {info.title}</div>
-            <div className="np-sub">{info.description}</div>
+        <ProjectFiles name={name.trim()} files={files} installs={info.installs} />
+        <div className="np-main">
+          <div className="np-head">
+            <span className={`template-icon tpl-${template}`}>
+              <Icon size={17} />
+            </span>
+            <div className="np-head-text">
+              <div className="modal-title">New project · {info.title}</div>
+              <div className="np-sub">{info.description}</div>
+            </div>
           </div>
-        </div>
 
-        {phase === "form" ? (
-          <form
-            className="np-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <label className="np-field">
-              <span className="np-label">Name</span>
-              <input
-                ref={nameRef}
-                className={`text-input${problem ? " invalid" : ""}`}
-                value={name}
-                autoFocus
-                spellCheck={false}
-                onChange={(e) => {
-                  setTouched(true);
-                  setName(e.target.value);
-                }}
-              />
-            </label>
-            <div className="np-field">
-              <span className="np-label">Location</span>
-              <div className="np-location">
-                <span className="np-path" title={parent ?? ""}>
-                  <Folder size={13} /> {parent ? shortPath(parent) : "…"}
-                </span>
-                <button type="button" className="btn small" onClick={() => void chooseParent()}>
-                  Change…
-                </button>
-              </div>
-            </div>
-            {parent && name.trim() && !nameProblem(name) && (
-              <div className="np-preview" title={`${parent}/${name.trim()}`}>
-                Creates <code>{shortPath(`${parent}/${name.trim()}`, 60)}</code>
-              </div>
-            )}
-            {info.creates.length > 0 && (
-              <div className="np-creates">
-                {info.creates.map((c) => (
-                  <span key={c} className="np-chip">
-                    {c}
+          {phase === "form" ? (
+            <form
+              className="np-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              <label className="np-field">
+                <span className="np-label">Name</span>
+                <input
+                  ref={nameRef}
+                  className={`text-input${problem ? " invalid" : ""}`}
+                  value={name}
+                  autoFocus
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setTouched(true);
+                    setName(e.target.value);
+                  }}
+                />
+              </label>
+              <div className="np-field">
+                <span className="np-label">Location</span>
+                <div className="np-location">
+                  <span className="np-path" title={parent ?? ""}>
+                    <Folder size={13} /> {parent ? shortPath(parent) : "…"}
                   </span>
-                ))}
+                  <button type="button" className="btn small" onClick={() => void chooseParent()}>
+                    Change…
+                  </button>
+                </div>
               </div>
-            )}
-            {needsEnv && envTool === null && (
-              <div className="np-warn">
-                <TriangleExclamationPoint size={13} /> Neither uv nor Python 3 was found. The folder will be created, but not its environment.
-              </div>
-            )}
-            {(problem || error) && <div className="np-error">{problem ?? error}</div>}
-            <div className="modal-buttons">
-              {needsEnv && envTool && <span className="np-tool">Environment via {envTool}</span>}
-              <button type="button" className="btn" onClick={closeNewProject}>
-                Cancel
-              </button>
-              <button type="submit" className="btn primary" disabled={!canCreate}>
-                Create
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="np-progress">
-            <ul className="np-steps">
-              {steps.map((s) => (
-                <li key={s.id} className={`np-step ${s.state}`}>
-                  {s.state === "running" ? <LoaderCircle size={14} className="spin" /> : s.state === "done" ? <Check size={14} /> : <CircleX size={14} />}
-                  {s.label}
-                </li>
-              ))}
-              {busy && steps.every((s) => s.state === "done") && (
-                <li className="np-step running">
-                  <LoaderCircle size={14} className="spin" /> Opening project…
-                </li>
+              {needsEnv && envTool === null && (
+                <div className="np-warn">
+                  <TriangleExclamationPoint size={13} /> Neither uv nor Python 3 was found. The folder will be created, but not its environment.
+                </div>
               )}
-            </ul>
-            {phase === "setup-failed" && (
-              <div className="np-error">
-                The project folder was created, but setting up its environment failed.
-                {error && <pre className="np-error-detail">{error}</pre>}
-              </div>
-            )}
-            {log.length > 0 && (
-              <>
-                <button type="button" className={`np-log-toggle${showLog || phase === "setup-failed" ? " open" : ""}`} onClick={() => setShowLog(!showLog)}>
-                  <ChevronRight size={12} /> Details
-                </button>
-                {(showLog || phase === "setup-failed") && (
-                  <pre className="np-log" ref={logRef}>
-                    {log.join("\n")}
-                  </pre>
-                )}
-              </>
-            )}
-            {phase === "setup-failed" && (
+              {(problem || error) && <div className="np-error">{problem ?? error}</div>}
               <div className="modal-buttons">
-                <button className="btn" onClick={closeNewProject}>
-                  Close
+                {needsEnv && envTool && <span className="np-tool">Environment via {envTool}</span>}
+                <button type="button" className="btn" onClick={closeNewProject}>
+                  Cancel
                 </button>
-                <button className="btn primary" onClick={() => void openCreatedAnyway()}>
-                  Open project anyway
+                <button type="submit" className="btn primary" disabled={!canCreate}>
+                  Create
                 </button>
               </div>
-            )}
-          </div>
-        )}
+            </form>
+          ) : (
+            <div className="np-progress">
+              <ul className="np-steps">
+                {steps.map((s) => (
+                  <li key={s.id} className={`np-step ${s.state}`}>
+                    {s.state === "running" ? <LoaderCircle size={14} className="spin" /> : s.state === "done" ? <Check size={14} /> : <CircleX size={14} />}
+                    {s.label}
+                  </li>
+                ))}
+                {busy && steps.every((s) => s.state === "done") && (
+                  <li className="np-step running">
+                    <LoaderCircle size={14} className="spin" /> Opening project…
+                  </li>
+                )}
+              </ul>
+              {phase === "setup-failed" && (
+                <div className="np-error">
+                  The project folder was created, but setting up its environment failed.
+                  {error && <pre className="np-error-detail">{error}</pre>}
+                </div>
+              )}
+              {log.length > 0 && (
+                <>
+                  <button type="button" className={`np-log-toggle${showLog || phase === "setup-failed" ? " open" : ""}`} onClick={() => setShowLog(!showLog)}>
+                    <ChevronRight size={12} /> Details
+                  </button>
+                  {(showLog || phase === "setup-failed") && (
+                    <pre className="np-log" ref={logRef}>
+                      {log.join("\n")}
+                    </pre>
+                  )}
+                </>
+              )}
+              {phase === "setup-failed" && (
+                <div className="modal-buttons">
+                  <button className="btn" onClick={closeNewProject}>
+                    Close
+                  </button>
+                  <button className="btn primary" onClick={() => void openCreatedAnyway()}>
+                    Open project anyway
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

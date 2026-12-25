@@ -10,8 +10,8 @@ export interface TemplateInfo {
   description: string;
   /** Folder name suggested for a new project. */
   baseName: string;
-  /** What the template creates, shown in the dialog. */
-  creates: string[];
+  /** The package its environment starts with. */
+  installs?: string;
 }
 
 export const TEMPLATES: TemplateInfo[] = [
@@ -20,28 +20,26 @@ export const TEMPLATES: TemplateInfo[] = [
     title: "Empty project",
     description: "No code yet, only the files that guide AI agents.",
     baseName: "untitled-project",
-    creates: [".gitignore", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
   {
     id: "notebook",
     title: "marimo notebook",
     description: "A marimo notebook with its own .venv and marimo installed.",
     baseName: "untitled-notebook",
-    creates: ["notebook.py", "pyproject.toml", ".gitignore", ".venv with marimo", "AGENTS.md", "CLAUDE.md", ".claude"],
+    installs: "marimo",
   },
   {
     id: "jupyter",
     title: "Jupyter notebook",
     description: "A Jupyter notebook with its own .venv and ipykernel installed.",
     baseName: "untitled-jupyter",
-    creates: ["notebook.ipynb", "pyproject.toml", ".gitignore", ".venv with ipykernel", "AGENTS.md", "CLAUDE.md", ".claude"],
+    installs: "ipykernel",
   },
   {
     id: "python",
     title: "Empty Python",
     description: "A Python project with main.py and a virtual environment.",
     baseName: "untitled-python",
-    creates: ["main.py", "pyproject.toml", ".gitignore", ".venv", "AGENTS.md", "CLAUDE.md", ".claude"],
   },
 ];
 
@@ -60,9 +58,11 @@ interface NewProjectState {
   /** Created folder, when environment setup failed. */
   created: { root: string } | null;
   tools: TemplateTools | null;
+  /** What the project will contain. Folders end with a slash. */
+  files: string[];
 }
 
-const initial: NewProjectState = { template: null, phase: "form", steps: [], log: [], error: null, created: null, tools: null };
+const initial: NewProjectState = { template: null, phase: "form", steps: [], log: [], error: null, created: null, tools: null, files: [] };
 
 export const newProjectStore = createStore<NewProjectState>(initial);
 
@@ -74,6 +74,7 @@ export function templateInfo(id: ProjectTemplate): TemplateInfo {
 
 export function openNewProject(template: ProjectTemplate) {
   newProjectStore.set({ ...initial, template, tools: newProjectStore.get().tools });
+  void ipc.projectTemplateFiles(template).then((files) => newProjectStore.get().template === template && newProjectStore.set({ files }));
   if (!newProjectStore.get().tools) {
     void ipc
       .projectTemplateTools()

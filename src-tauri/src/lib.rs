@@ -295,6 +295,7 @@ pub fn run() {
             automation::dev_automation_result,
             data::data_request,
             templates::project_template_tools,
+            templates::project_template_files,
             templates::suggest_project_name,
             templates::create_project,
             jupyter::jupyter_start,
