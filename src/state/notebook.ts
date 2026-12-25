@@ -6,11 +6,11 @@
 import { CellIds } from "../lib/cellIds";
 import type { CellText } from "../lib/cellMatch";
 import { REWRITE_TIME } from "../lib/fileKinds";
-import { Channel, errorMessage, ipc, type MarimoStreamEvent } from "../lib/ipc";
+import { Channel, errorMessage, ipc, type Author, type MarimoStreamEvent } from "../lib/ipc";
 import { isInside, relative } from "../lib/paths";
 import { createStore, type Store } from "../lib/store";
 import { extractPlotlyFigure, vizFromMarimoElement, vizFromMimeOutput, type VizSpec } from "../lib/viz";
-import { agentActivity } from "./agentActivity";
+import { currentAuthor, nameAuthor } from "./agentActivity";
 import { editorStore } from "./editor";
 import { ensureServer, marimoStore } from "./marimo";
 import { projectStore } from "./project";
@@ -85,7 +85,7 @@ export interface AgentChange {
   kind: "changed" | "added";
   prevCode: string;
   at: number;
-  by: "claude" | "external";
+  by: Author;
 }
 
 export type CellStatus = "idle" | "queued" | "running" | "stale" | "error" | "cancelled" | "edited";
@@ -116,7 +116,7 @@ export interface NotebookState {
   /** Local edits not yet sent to the kernel. */
   local: Record<string, string>;
   agentChanges: Record<string, AgentChange>;
-  removed: { id: string; code: string; index: number; at: number; by: AgentChange["by"] }[];
+  removed: { id: string; code: string; index: number; at: number; by: Author }[];
   running: boolean;
 }
 
@@ -395,6 +395,7 @@ export class NotebookSession {
   /** Carries on with the events held back, now that it is clear which cell is which. */
   private release() {
     if (!this.held) return;
+    const started = Date.now();
     const { events, why } = this.held;
     const sent = this.sentCells(this.held);
     this.held = null;
@@ -420,6 +421,7 @@ export class NotebookSession {
       this.apply(e.event, e.data, !whole && (why.kind === "file" || this.fromElsewhere(e.data)));
     }
     if (whole) this.takeOver();
+    void nameAuthor(this.store, this.path, started);
     this.holdWhileStarting();
     if (whole && this.freshRuntime) {
       this.freshRuntime = false;
@@ -527,7 +529,7 @@ export class NotebookSession {
     // Otherwise the file wins over an edit of the same cell.
     const kind = mark?.kind ?? (before === undefined ? "added" : "changed");
     const prevCode = mark?.prevCode ?? before ?? "";
-    return kind === "changed" && prevCode === code ? {} : { mark: { kind, prevCode, at: Date.now(), by: author() } };
+    return kind === "changed" && prevCode === code ? {} : { mark: { kind, prevCode, at: Date.now(), by: currentAuthor() } };
   }
 
   private onDocument(doc: any) {
@@ -1051,12 +1053,10 @@ function withoutExecution({ executions, outputs, consoles }: Results, id: string
   return { executions: put(executions, id, undefined), outputs: put(outputs, id, undefined), consoles: put(consoles, id, undefined) };
 }
 
-const author = (): AgentChange["by"] => (agentActivity.busy() ? "claude" : "external");
-
 /** The entry for a cell that someone else deletes, unless it is empty. */
 function removedCell({ cells, local, order }: NotebookState, id: string): NotebookState["removed"] {
   const code = local[id] ?? cells[id]?.code ?? "";
-  return code.trim() ? [{ id, code, index: order.indexOf(id), at: Date.now(), by: author() }] : [];
+  return code.trim() ? [{ id, code, index: order.indexOf(id), at: Date.now(), by: currentAuthor() }] : [];
 }
 
 /** Visualizations contained in an output media payload. */

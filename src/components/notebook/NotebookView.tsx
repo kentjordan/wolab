@@ -8,7 +8,7 @@ import { ensureServer } from "../../state/marimo";
 import { Guard } from "../common/Guard";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
-import { ChangeBar, changeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
+import { ChangeBar, ChangeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { ConsoleTraceback, MarimoError, SkippedNote } from "./MarimoErrors";
 import { ConsoleView, OutputView, type CellOutput } from "./Outputs";
@@ -24,7 +24,6 @@ import {
   Play,
   Plus,
   RotateCw,
-  Sparkles,
   Square,
   Trash,
   TriangleExclamationPoint,
@@ -214,9 +213,7 @@ function MarimoNotebook({ session, path }: { session: NotebookSession; path: str
               </div>
               <div className="nb-body">
                 <div className="nb-cell-meta">
-                  <span className="nb-agent-badge">
-                    <Sparkles size={11} /> {changeLabel(r.by, "deleted")}
-                  </span>
+                  <ChangeLabel by={r.by} what="Deleted" />
                   <span className="spacer" />
                   <button className="link-btn" onClick={() => void session.restoreRemoved(r.id)}>
                     Restore

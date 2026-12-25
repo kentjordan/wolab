@@ -30,6 +30,9 @@ export interface FileStat {
   size: number;
 }
 
+/** The AI agent that made a change. Null: it was made outside wolab, and not by an agent we know of. */
+export type Author = "Claude Code" | null;
+
 export interface Launcher {
   program: string;
   args: string[];
@@ -158,6 +161,8 @@ export const ipc = {
     invoke<ArrayBuffer>("read_file_range", { path, offset, length }),
   /** Convert a document (legacy Word/RTF/PowerPoint) into a cached HTML or PDF copy. */
   convertDocument: (path: string, to: "html" | "pdf") => invoke<string>("convert_document", { path, to }),
+  /** The agent that changed a file at `since` (ISO 8601) or later, as far as its own records show it. */
+  agentThatChanged: (path: string, since: string) => invoke<Author>("agent_that_changed", { path, since }),
 
   ptySpawn: (opts: { cwd?: string; cols: number; rows: number; command?: string }, onEvent: Channel<PtyEvent>) =>
     invoke<number>("pty_spawn", { ...opts, onEvent }),

@@ -61,6 +61,7 @@ src-tauri/src/                Rust backend
   marimo.rs, http.rs          one marimo server per project + proxy to its host API
   jupyter.rs, data.rs         sidecars for Jupyter and for data files (JSON lines)
   claude.rs                   Claude sessions and `claude auth` (process + JSON lines)
+  agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   templates.rs                new projects
 src-tauri/resources/
@@ -91,6 +92,9 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   Revert and Accept floating at the lower edge of its code; the bar below the notebook leads
   from change to change. A file that is broken or half written is reported above the notebook
   and not taken over.
+- **Who made a change.** Changes are marked as Claude Code's when it works in the panel, but
+  also when it runs elsewhere, e.g. in a terminal: `agents.rs` looks for the file in Claude
+  Code's session records. All others count as made "outside wolab".
 - **Visualizations.** Plotly, Vega-Lite (Altair), Bokeh and other HTML outputs render in an
   `allow-scripts` sandbox with an opaque origin (bundled libraries, offline); images render
   natively. Any chart can open in an in-app window that stays bound to its cell and refreshes

@@ -20,7 +20,7 @@ import { Markdown } from "../common/Markdown";
 import { VizOutput } from "../viz/VizOutput";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
-import { ChangeBar, changeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
+import { ChangeBar, ChangeLabel, ChangesBar, useDiffShown } from "./ChangeBar";
 import { CodeBox } from "./CodeBox";
 import { PythonError, type CellRef } from "./ErrorCard";
 import { OutputView } from "./Outputs";
@@ -37,7 +37,6 @@ import {
   Play,
   Plus,
   RotateCw,
-  Sparkles,
   Square,
   Trash,
   TriangleExclamationPoint,
@@ -187,9 +186,7 @@ function JupyterNotebook({ session, path }: { session: JupyterSession; path: str
                 </div>
                 <div className="nb-body">
                   <div className="nb-cell-meta">
-                    <span className="nb-agent-badge">
-                      <Sparkles size={11} /> {changeLabel(r.by, "deleted")}
-                    </span>
+                    <ChangeLabel by={r.by} what="Deleted" />
                     <span className="spacer" />
                     <button className="link-btn" onClick={() => session.restoreRemoved(r.id)}>
                       Restore

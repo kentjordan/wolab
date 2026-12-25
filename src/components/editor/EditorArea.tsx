@@ -445,7 +445,7 @@ function ConflictBar({ tab }: { tab: EditorTab }) {
     <div className="conflict-bar">
       <TriangleExclamationPoint size={14} className="warn" />
       <span>
-        <b>{name}</b> changed on disk while you had unsaved edits (possibly by Claude Code).
+        <b>{name}</b> was changed {tab.changedBy ? `by ${tab.changedBy}` : "outside wolab"} while you had unsaved edits.
       </span>
       <div className="row gap">
         <button

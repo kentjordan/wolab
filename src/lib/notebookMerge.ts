@@ -2,12 +2,14 @@
 // cell: what didn't change stays as it is, with its outputs and edits that
 // aren't saved yet, so nothing has to be reloaded.
 import { matchCells, type CellText } from "./cellMatch";
+import type { Author } from "./ipc";
 import { newCellId, type JCell, type JCellType, type JOutput, type MimeBundle } from "./nbformat";
 
 export interface AgentCellChange {
   kind: "added" | "changed";
   prevSource: string;
-  by: "claude" | "external";
+  by: Author;
+  at: number;
 }
 
 export interface RemovedCell {
@@ -16,7 +18,7 @@ export interface RemovedCell {
   /** Its code before anyone else changed it. */
   source: string;
   index: number;
-  by: "claude" | "external";
+  by: Author;
   at: number;
   /** The cell as it was last on screen. */
   cell: JCell;
@@ -55,12 +57,13 @@ export function savedCells(cells: JCell[]): SavedCells {
 }
 
 /** `isRunning`: the kernel is about to replace the outputs of this cell. `by`: who changed the file. */
-export function mergeNotebook(ours: NotebookOnScreen, file: JCell[], by: "claude" | "external", isRunning: (id: string) => boolean): MergedNotebook {
+export function mergeNotebook(ours: NotebookOnScreen, file: JCell[], by: Author, isRunning: (id: string) => boolean): MergedNotebook {
   const { saved } = ours;
   const shown = new Map(ours.cells.map((c) => [c.id, c]));
   const gone = new Map(ours.removed.map((r) => [r.id, r]));
   const theirs = recognise(ours, file);
   const changes = { ...ours.changes };
+  const at = Date.now();
   let cells: JCell[] = [];
   let deletedHere = false;
 
@@ -72,7 +75,7 @@ export function mergeNotebook(ours: NotebookOnScreen, file: JCell[], by: "claude
       if (saved.get(id)?.source === their.source) deletedHere = true;
       else {
         cells.push(their);
-        changes[id] = { kind: "added", prevSource: "", by };
+        changes[id] = { kind: "added", prevSource: "", by, at };
       }
       continue;
     }
@@ -87,8 +90,8 @@ export function mergeNotebook(ours: NotebookOnScreen, file: JCell[], by: "claude
     }
     if (edited || back) {
       const prevSource = changes[id]?.prevSource ?? back?.source ?? our.source;
-      if (changes[id]?.kind === "added") changes[id] = { kind: "added", prevSource, by };
-      else if (prevSource !== cell.source) changes[id] = { kind: "changed", prevSource, by };
+      if (changes[id]?.kind === "added") changes[id] = { kind: "added", prevSource, by, at };
+      else if (prevSource !== cell.source) changes[id] = { kind: "changed", prevSource, by, at };
       else delete changes[id];
     }
     cells.push(isRunning(id) ? cell : withOutputs(cell, our, their, before));
@@ -115,7 +118,7 @@ export function mergeNotebook(ours: NotebookOnScreen, file: JCell[], by: "claude
     const change = changes[c.id];
     delete changes[c.id];
     const source = change?.prevSource ?? c.source;
-    if (change?.kind !== "added" && source.trim()) removed.push({ id: c.id, type: c.type, source, index: i, by, at: Date.now(), cell: c });
+    if (change?.kind !== "added" && source.trim()) removed.push({ id: c.id, type: c.type, source, index: i, by, at, cell: c });
   });
 
   const now = savedCells(theirs);

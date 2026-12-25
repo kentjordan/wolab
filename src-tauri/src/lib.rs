@@ -1,3 +1,4 @@
+mod agents;
 mod automation;
 mod claude;
 mod data;
@@ -265,6 +266,7 @@ pub fn run() {
             fs_ops::list_notebooks,
             fs_ops::read_file_range,
             fs_ops::convert_document,
+            agents::agent_that_changed,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

@@ -5,13 +5,14 @@
 // autosave, git, ...) are applied to the model automatically when the user has
 // no unsaved edits; otherwise the tab enters a conflict state that the user
 // resolves explicitly. Saves are guarded by an mtime check on the backend.
-import { errorMessage, ipc } from "../lib/ipc";
+import { errorMessage, ipc, type Author } from "../lib/ipc";
 import { isMarimoSource, languageForPath, REWRITE_TIME } from "../lib/fileKinds";
 import { findPreview } from "../components/preview/PreviewRegistry";
 import { isVizArtifact, openVizArtifact } from "./viz";
 import { minimalEdit, monaco } from "../lib/monaco";
 import { basename, rebase, relative } from "../lib/paths";
 import { createStore, storage } from "../lib/store";
+import { findAuthor } from "./agentActivity";
 import type { PermissionItem } from "./conversation";
 import { notify, showDialog } from "./ui";
 
@@ -26,6 +27,8 @@ export interface EditorTab {
   dirty: boolean;
   /** The file changed on disk while there were unsaved edits. */
   conflict: boolean;
+  /** Who made that change. */
+  changedBy?: Author;
   deleted: boolean;
   /** Unreadable file (binary, too large, permission). */
   error: string | null;
@@ -392,7 +395,8 @@ export async function onDiskChange(path: string) {
     if (keep) window.setTimeout(() => patchTab(path, { isMarimo: isMarimoSource(doc.diskContent) }), REWRITE_TIME);
   } else {
     doc.pendingDisk = { content: file.content, mtimeMs: file.mtimeMs };
-    patchTab(path, { conflict: true });
+    patchTab(path, { conflict: true, changedBy: null });
+    patchTab(path, { changedBy: await findAuthor(path, Date.now()) });
   }
 }
 

@@ -22,7 +22,7 @@ import {
 import { keepUnchanged, mergeNotebook, savedCells, type AgentCellChange, type RemovedCell, type SavedCells } from "../lib/notebookMerge";
 import { basename, isInside, rebase } from "../lib/paths";
 import { createStore, type Store } from "../lib/store";
-import { agentActivity } from "./agentActivity";
+import { agentActivity, currentAuthor, nameAuthor } from "./agentActivity";
 import { editorStore } from "./editor";
 import { HostError, hostRunning, listenToHost, rpc } from "./jupyterHost";
 import { ensureJupyterServer, jupyterServerStore, reportServerFailure, resetJupyterServer, serverHooks } from "./jupyterServer";
@@ -191,7 +191,8 @@ export class JupyterSession {
   /** Merge an external version of the file into the open document. */
   private merge(content: string, file: ParsedNotebook) {
     const s = this.state;
-    const by = agentActivity.busy() ? "claude" : "external";
+    const by = currentAuthor();
+    const started = Date.now();
     const { cells, saved, changes, removed, unsaved } = mergeNotebook({ cells: s.cells, saved: this.saved, changes: s.agentChanges, removed: s.removed }, file.cells, by, (id) => id in s.run);
     const metadataChanged = JSON.stringify(s.metadata) !== this.savedMetadata; // here, e.g. another kernel was picked
     this.rememberFile(content, file, saved);
@@ -201,7 +202,8 @@ export class JupyterSession {
     for (const c of cells) if (c.outputs.length && outputsBefore.get(c.id) !== c.outputs) delete durations[c.id];
     this.set({ cells, metadata: metadataChanged ? s.metadata : file.metadata, nbformatMinor: file.nbformatMinor, agentChanges: changes, removed, durations });
     for (const c of cells) if (c.type === "code" && c.outputs.length) vizOnCellOutput(this.path, c.id, specsFromOutputs(c.outputs));
-    this.settle(by === "claude" ? 0 : RERUN_TIME);
+    this.settle(by ? 0 : RERUN_TIME);
+    void nameAuthor(this.store, this.path, started);
     if (unsaved || metadataChanged) this.scheduleSave();
   }
 
