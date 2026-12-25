@@ -237,6 +237,14 @@ monaco.languages.registerDefinitionProvider("python", {
   },
 });
 
+/** First and last line of the selection. A line it only touches the start of doesn't count. */
+export function selectedLines(editor: monaco.editor.ICodeEditor): [number, number] | null {
+  const sel = editor.getSelection();
+  if (!sel || sel.isEmpty()) return null;
+  const touched = sel.endColumn === 1 && sel.endLineNumber > sel.startLineNumber;
+  return [sel.startLineNumber, touched ? sel.endLineNumber - 1 : sel.endLineNumber];
+}
+
 /** A single edit turning the model's text into `text` (keeps cursor and undo sane). */
 export function minimalEdit(model: monaco.editor.ITextModel, text: string): monaco.languages.TextEdit | null {
   const change = diffRange(model.getValue(), text);

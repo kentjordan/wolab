@@ -1,5 +1,5 @@
 // Access to the single code editor instance (for selection context, focus, actions).
-import type { monaco } from "../lib/monaco";
+import { selectedLines, type monaco } from "../lib/monaco";
 
 let instance: monaco.editor.IStandaloneCodeEditor | null = null;
 
@@ -18,9 +18,9 @@ function attachedTo(path: string) {
 
 export function getSelectionInfo(path: string): { startLine: number; endLine: number; text: string } | null {
   const model = attachedTo(path);
-  const sel = instance?.getSelection();
-  if (!model || !sel || sel.isEmpty()) return null;
-  return { startLine: sel.startLineNumber, endLine: sel.endLineNumber, text: model.getValueInRange(sel) };
+  const lines = instance && selectedLines(instance);
+  if (!model || !lines) return null;
+  return { startLine: lines[0], endLine: lines[1], text: model.getValueInRange(instance!.getSelection()!) };
 }
 
 export function getCursorLine(path: string): number | null {

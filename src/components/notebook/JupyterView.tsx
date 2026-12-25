@@ -2,6 +2,7 @@
 // Shares the look of the marimo notebook view (nb-* styles).
 import { memo, useCallback, useContext, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ansiToHtml, stripAnsi } from "../../lib/ansi";
+import type { Lines } from "../../lib/attachments";
 import { monacoLanguage } from "../../lib/fileKinds";
 import { bestMime, sourceHidden, vizOf, type JCell } from "../../lib/nbformat";
 import { shownOutputs, type AgentCellChange } from "../../lib/notebookMerge";
@@ -15,6 +16,7 @@ import { revealNotebookCell } from "../../state/notebookNav";
 import { projectStore } from "../../state/project";
 import { installError, isInstalling, pythonSetupStore } from "../../state/pythonSetup";
 import { openContextMenu, showSideView } from "../../state/ui";
+import { addCell } from "../claude/addLines";
 import { Guard } from "../common/Guard";
 import { Markdown } from "../common/Markdown";
 import { VizOutput } from "../viz/VizOutput";
@@ -423,6 +425,14 @@ const JCellView = memo(function JCellView({
     if (isMd) closeMd();
     onFocus(null);
   }, [isMd, closeMd, onFocus]);
+  const onAddLines = useCallback(
+    (lines: Lines | null) => {
+      const { cells } = session.state;
+      const at = cells.findIndex((c) => c.id === id);
+      addCell({ path: session.path, cell: id, number: at + 1, language: isCode ? language : isMd ? "markdown" : "" }, cells[at]?.source ?? "", lines);
+    },
+    [session, id, isCode, isMd, language],
+  );
   const onCollapse = useCallback(
     (hide: boolean) => {
       // Collapsed Markdown is the rendered text.
@@ -520,6 +530,7 @@ const JCellView = memo(function JCellView({
                 onRun={run}
                 onFocus={onCellFocus}
                 onEscape={onEscape}
+                onAddLines={onAddLines}
               />
             )}
             {change && <ChangeBar change={change} diff={showDiff} onDiff={setShowDiff} onRevert={() => session.revertChange(id)} onAccept={() => session.acceptChange(id)} />}

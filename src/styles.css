@@ -6271,6 +6271,36 @@ button.cc-chip-label:hover {
 .cc-drop > * {
   pointer-events: none;
 }
+
+/* At a selection in an editor. */
+.add-lines {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin: 3px 0;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font: 500 11.5px/1 var(--font-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.add-lines:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.add-lines kbd {
+  font: inherit;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
 .cc-bar {
   display: flex;
   align-items: center;

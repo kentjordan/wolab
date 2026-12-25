@@ -5,7 +5,7 @@
 // with one. `conversationsStore` describes everything that is running, for the
 // dashboard.
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { attachmentFor, attachmentLabel, sameAttachment, type Attachment } from "../lib/attachments";
+import { attachmentFor, attachmentLabel, sameAttachment, type Attachment, type Lines } from "../lib/attachments";
 import { errorMessage, ipc, type ClaudeInfo } from "../lib/ipc";
 import { toolTarget, toolVerb, type ToolInput } from "../lib/claudeTools";
 import type { ClaudeModel } from "../lib/models";
@@ -339,7 +339,7 @@ export async function flushConversations() {
 // The active conversation
 // ---------------------------------------------------------------------------
 
-function buildIdeContext(): { block: string; label: string } | null {
+function buildIdeContext(attachments: Attachment[] = []): { block: string; label: string } | null {
   const lines: string[] = [];
   let label = "";
   const root = projectStore.get().root;
@@ -356,7 +356,8 @@ function buildIdeContext(): { block: string; label: string } | null {
     lines.push(`Active file: ${rel(file)}${kind}${tab?.dirty ? " [has unsaved changes]" : ""}`);
     label = rel(file);
     const sel = getSelectionInfo(file);
-    if (sel) {
+    const attached = (lines: Lines) => attachments.some((a) => sameAttachment(a, { kind: "file", path: file, lines }));
+    if (sel && !attached([sel.startLine, sel.endLine])) {
       const text = sel.text.length > 6000 ? sel.text.slice(0, 6000) + "\n… (truncated)" : sel.text;
       lines.push(`Selected lines ${sel.startLine}-${sel.endLine}:\n\`\`\`\n${text}\n\`\`\``);
       label += ` L${sel.startLine}-${sel.endLine}`;
@@ -435,7 +436,7 @@ async function deliver(conv: Conversation, text: string, attachments: Attachment
     await Promise.all([flushAllNotebooks(), flushAllJupyter()]);
   }
   if (!mayQueue && conv.state.phase !== "idle") return;
-  const sending = conv.send(text, attachments, includeContext ? buildIdeContext() : null);
+  const sending = conv.send(text, attachments, includeContext ? buildIdeContext(attachments) : null);
   void saveConversation(conv);
   // Writing in an archived conversation takes it out of the archive.
   if (findEntry(conv.root, conv.id)?.archived) archiveEntry(conv.root, conv.id, false);

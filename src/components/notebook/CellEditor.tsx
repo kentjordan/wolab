@@ -1,8 +1,10 @@
 // A Monaco editor sized to its content, used for each notebook cell.
 import { memo, useEffect, useRef, useState } from "react";
+import type { Lines } from "../../lib/attachments";
 import { minimalEdit, monaco } from "../../lib/monaco";
 import { useStore } from "../../lib/store";
 import { uiStore } from "../../state/ui";
+import { offerLines } from "../claude/addLines";
 import { InlineDiff } from "./inlineDiff";
 
 export interface CellEditorProps {
@@ -17,6 +19,8 @@ export interface CellEditorProps {
   onRun: (advance: boolean) => void;
   onFocus?: () => void;
   onEscape?: () => void;
+  /** Add these lines, or all, to the message for Claude. */
+  onAddLines: (lines: Lines | null) => void;
   /** The line numbers were double-clicked. */
   onFold?: () => void;
   /** Focuses the editor whenever it changes. */
@@ -28,12 +32,12 @@ const LINE_HEIGHT = 19;
 /** Numbers the editors: cell ids are only unique within one notebook. */
 let editorCount = 0;
 
-export const CellEditor = memo(function CellEditor({ cellId, code, language = "python", before, autoFocus, onChange, onRun, onFocus, onEscape, onFold, focusKey }: CellEditorProps) {
+export const CellEditor = memo(function CellEditor({ cellId, code, language = "python", before, autoFocus, onChange, onRun, onFocus, onEscape, onAddLines, onFold, focusKey }: CellEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const diffRef = useRef<InlineDiff | null>(null);
-  const handlers = useRef({ onChange, onRun, onFocus, onEscape, onFold });
-  handlers.current = { onChange, onRun, onFocus, onEscape, onFold };
+  const handlers = useRef({ onChange, onRun, onFocus, onEscape, onAddLines, onFold });
+  handlers.current = { onChange, onRun, onFocus, onEscape, onAddLines, onFold };
   const applyingExternal = useRef(false);
   const theme = useStore(uiStore, (s) => s.theme);
   // Close to the final height, so the notebook doesn't jump when the editor appears.
@@ -111,6 +115,7 @@ export const CellEditor = memo(function CellEditor({ cellId, code, language = "p
           handlers.current.onEscape?.();
         },
       }),
+      offerLines(editor, (lines) => handlers.current.onAddLines(lines)),
     ];
     if (autoFocus) editor.focus();
 

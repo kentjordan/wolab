@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { monaco } from "../../lib/monaco";
+import { monaco, selectedLines } from "../../lib/monaco";
 import { useStore } from "../../lib/store";
 import { editorStore, externalChangeListeners, getDoc, revealRequests } from "../../state/editor";
 import { setEditorInstance } from "../../state/editorView";
 import { uiStore } from "../../state/ui";
+import { addToMessage, offerLines } from "../claude/addLines";
 import { Sparkles } from "../icons";
 
 /** The single Monaco instance; switches models as the active tab changes. */
@@ -47,9 +48,14 @@ export function CodeEditor({ visible }: { visible: boolean }) {
 
     const cursorSub = editor.onDidChangeCursorSelection((e) => {
       const model = editor.getModel();
+      if (!model) return;
       const sel = e.selection;
-      const selected = model && !sel.isEmpty() ? model.getValueLengthInRange(sel) : 0;
-      uiStore.set({ cursor: { line: sel.positionLineNumber, column: sel.positionColumn, selected } });
+      const selected = sel.isEmpty() ? 0 : model.getValueLengthInRange(sel);
+      uiStore.set({ cursor: { path: model.uri.path, line: sel.positionLineNumber, column: sel.positionColumn, selected, lines: selectedLines(editor) } });
+    });
+    const offer = offerLines(editor, (lines) => {
+      const path = editor.getModel()?.uri.path;
+      if (path) addToMessage({ kind: "file", path, lines: lines ?? undefined });
     });
 
     // Briefly highlight lines changed on disk by another process (e.g. Claude).
@@ -76,6 +82,7 @@ export function CodeEditor({ visible }: { visible: boolean }) {
       externalChangeListeners.delete(onExternal);
       window.clearTimeout(clearTimer);
       cursorSub.dispose();
+      offer.dispose();
       setEditorInstance(null);
       editor.dispose();
     };

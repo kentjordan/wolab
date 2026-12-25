@@ -114,7 +114,8 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   Claude Code). Your own MCP servers can be enabled in the `/` menu.
 - **Messages.** What you send while Claude works waits in Claude Code's own queue; until it is
   taken up, you can edit it, remove it or send it at once. Files and folders can be dropped
-  into the prompt (`lib/attachments.ts`); Claude Code adds their content itself.
+  into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`). They are sent as
+  text that Claude Code expands.
 - **Processes.** Children run in their own process groups and are stopped on exit (including
   SIGTERM/SIGINT) and when the UI reloads. marimo servers are recorded in a registry, so a
   later launch ends any left behind by a killed instance. Variables identifying a parent

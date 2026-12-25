@@ -1,10 +1,12 @@
 // Native notebook UI on top of a marimo kernel (see state/notebook.ts).
 import { memo, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { Lines } from "../../lib/attachments";
 import { useStore } from "../../lib/store";
 import { getNotebookSession, SETUP_CELL, specsFromMedia, type NbConsole, type NbError, type NbMedia, type NotebookSession } from "../../state/notebook";
 import { marimoStore, notebookUrl } from "../../state/marimo";
 import { ensureServer } from "../../state/marimo";
+import { addCell } from "../claude/addLines";
 import { Guard } from "../common/Guard";
 import { Banner } from "./Banner";
 import { CellGrip, CellMoveContext, useCellMove, useStableOrder } from "./cellMove";
@@ -284,6 +286,8 @@ const CellView = memo(function CellView({
   const { grab, step } = useContext(CellMoveContext);
 
   const code = local ?? cell?.code ?? "";
+  const codeRef = useRef(code);
+  codeRef.current = code;
   const hidden = !!cell?.config?.hide_code;
   const [showDiff, setShowDiff] = useDiffShown(change, !hidden);
   // The diff opens a collapsed cell.
@@ -304,6 +308,11 @@ const CellView = memo(function CellView({
   const onChange = useCallback((v: string) => session.setCode(cellId, v), [session, cellId]);
   const onCellFocus = useCallback(() => onFocus(cellId), [onFocus, cellId]);
   const onEscape = useCallback(() => onFocus(null), [onFocus]);
+  const onAddLines = useCallback(
+    (lines: Lines | null) =>
+      addCell({ path: session.path, cell: cellId, number: session.state.order.indexOf(cellId) + 1, language: "python" }, codeRef.current, lines),
+    [session, cellId],
+  );
   const onCollapse = useCallback(
     (hide_code: boolean) => {
       setShowDiff(null);
@@ -369,6 +378,7 @@ const CellView = memo(function CellView({
               onRun={run}
               onFocus={onCellFocus}
               onEscape={onEscape}
+              onAddLines={onAddLines}
             />
             {change && <ChangeBar change={change} diff={showDiff} onDiff={setShowDiff} onRevert={() => void session.revertChange(cellId)} onAccept={() => session.acceptChange(cellId)} />}
           </div>

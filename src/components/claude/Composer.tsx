@@ -2,10 +2,10 @@
 // (session, model, effort, settings) and permission-mode picker.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { attachmentLabel, mention } from "../../lib/attachments";
+import { attachmentLabel, mention, sameAttachment, type Lines } from "../../lib/attachments";
 import { ipc } from "../../lib/ipc";
 import { EFFORT_LABEL, effortIn, modelChoices, modelEfforts, modelName, type ClaudeModel } from "../../lib/models";
-import { basename, relative } from "../../lib/paths";
+import { basename } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
 import {
@@ -35,9 +35,8 @@ import {
 } from "../../state/claude";
 import { activeFile, editorStore } from "../../state/editor";
 import { getSelectionInfo } from "../../state/editorView";
-import { projectStore } from "../../state/project";
 import { runInTerminal } from "../../state/terminal";
-import { notify } from "../../state/ui";
+import { notify, uiStore } from "../../state/ui";
 import {
   ArrowUp,
   AtSign,
@@ -58,6 +57,7 @@ import {
   X,
 } from "../icons";
 import { AttachmentChip } from "./Attachments";
+import { addToMessage } from "./addLines";
 import { focusComposer } from "./focus";
 
 export const MODES: { id: PermissionMode; label: string; hint: string; Icon: typeof Hand }[] = [
@@ -86,6 +86,9 @@ function insertAtCursor(el: HTMLTextAreaElement | null, inserted: string) {
   });
 }
 
+/** "app.py L10-24" */
+const withLines = (path: string, lines?: Lines | null) => attachmentLabel({ kind: "file", path, lines: lines ?? undefined });
+
 export function Composer() {
   const draft = useStore(claudeStore, (s) => s.draft);
   const attachments = useStore(claudeStore, (s) => s.attachments);
@@ -96,13 +99,16 @@ export function Composer() {
   const effort = useStore(claudeStore, (s) => effortIn(modelEfforts(s.models, s.model), s.effort));
   const includeContext = useStore(claudeStore, (s) => s.includeContext);
   const active = useStore(editorStore, activeFile);
+  const selected = useStore(uiStore, (s) => (s.cursor && s.cursor.path === active ? s.cursor.lines : null));
   const [menu, setMenu] = useState<Menu>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const busy = phase !== "idle";
   const canSend = !!draft.trim() || attachments.length > 0;
-  // The active file's chip doesn't repeat what was added.
-  const showActive = includeContext && active && !attachments.some((a) => a.path === active);
+  // The active file's chip doesn't repeat what was added from it.
+  const isAdded = (lines?: Lines) => !!active && attachments.some((a) => sameAttachment(a, { kind: "file", path: active, lines }));
+  const lines = selected && !isAdded(selected) ? selected : null;
+  const showActive = includeContext && active && (lines || !isAdded());
   const close = () => {
     setMenu(null);
     ref.current?.focus();
@@ -140,7 +146,7 @@ export function Composer() {
 
   return (
     <div className="cc-composer-wrap" ref={boxRef}>
-      {menu === "attach" && <AttachMenu textarea={ref} close={close} openMention={() => setMenu("mention")} />}
+      {menu === "attach" && <AttachMenu close={close} openMention={() => setMenu("mention")} />}
       {menu === "mention" && <MentionPicker textarea={ref} close={close} />}
       {menu === "commands" && <CommandPalette close={close} openMention={() => setMenu("mention")} />}
       {menu === "mode" && <ModeMenu close={close} />}
@@ -153,7 +159,7 @@ export function Composer() {
               <span className="cc-chip" title="The active file, selection and open tabs are shared with Claude">
                 <span className="cc-chip-label">
                   <FileCode size={11} />
-                  <span>{basename(active)}</span>
+                  <span>{withLines(active, lines)}</span>
                 </span>
                 <button className="cc-chip-remove" onClick={() => setIncludeContext(false)} aria-label="Don't share editor context" title="Don't share">
                   <X size={10} />
@@ -308,22 +314,22 @@ async function attachFromComputer() {
   focusComposer();
 }
 
-function AttachMenu({ textarea, close, openMention }: { textarea: React.RefObject<HTMLTextAreaElement | null>; close: () => void; openMention: () => void }) {
+function AttachMenu({ close, openMention }: { close: () => void; openMention: () => void }) {
   const active = activeFile(editorStore.get());
   const sel = active ? getSelectionInfo(active) : null;
-  const root = projectStore.get().root ?? "";
+  const lines = sel && ([sel.startLine, sel.endLine] satisfies Lines);
   return (
     <Popover className="cc-attach">
       <MenuRow icon={<Upload size={14} />} label="Attach file" hint="From your computer" onClick={() => { close(); void attachFromComputer(); }} />
       <MenuRow icon={<FileCode size={14} />} label="Mention file" hint="From this project" onClick={openMention} />
       <MenuRow
         icon={<TextCursorInput size={14} />}
-        label="Mention selection"
-        hint={sel && active ? `${basename(active)} L${sel.startLine}-${sel.endLine}` : "Select code in the editor first"}
+        label="Add selected lines"
+        hint={active && lines ? withLines(active, lines) : "Select code first, then press ⌘L"}
         onClick={() => {
-          if (!sel || !active) return;
+          if (!active || !lines) return;
           close();
-          insertAtCursor(textarea.current, `@${relative(root, active)}#L${sel.startLine}-${sel.endLine}`);
+          addToMessage({ kind: "file", path: active, lines });
         }}
       />
     </Popover>

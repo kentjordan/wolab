@@ -100,7 +100,8 @@ interface UiState {
   dashboard: boolean;
   /** The "Connect to a Jupyter server" dialog. */
   connectJupyter: boolean;
-  cursor: { line: number; column: number; selected: number } | null;
+  /** In the code editor, with the lines that are selected. */
+  cursor: { path: string; line: number; column: number; selected: number; lines: [number, number] | null } | null;
 }
 
 const savedPanels = storage.get<Record<PanelId, boolean>>("an.panels", { explorer: true, claude: true, terminal: false });
