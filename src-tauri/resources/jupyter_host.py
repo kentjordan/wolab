@@ -58,6 +58,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from tornado.httpclient import AsyncHTTPClient, HTTPClientError, HTTPRequest
+from tornado.simple_httpclient import HTTPTimeoutError
 from tornado.websocket import WebSocketClosedError, websocket_connect
 
 # Outputs (figures, tables) can be large; don't drop the connection over them.
@@ -139,13 +140,22 @@ class Server:
     def headers(self) -> dict[str, str]:
         return {"Authorization": f"token {self.token}"} if self.token else {}
 
+    def unreachable(self, error: Exception) -> str:
+        if isinstance(error, ConnectionRefusedError):
+            return f"No Jupyter server answers at {self.url}. Is it still running?"
+        if isinstance(error, socket.gaierror):
+            return f"There is no server at {self.url}. Is the address right?"
+        if isinstance(error, HTTPTimeoutError):
+            return f"The Jupyter server at {self.url} does not answer."
+        return f"Cannot reach the Jupyter server at {self.url}: {error}"
+
     async def api(self, method: str, path: str, body: object = None, timeout: float = 60):
         data = json.dumps(body) if body is not None else ("" if method in ("POST", "PUT", "PATCH") else None)
         request = HTTPRequest(self.url + path, method=method, headers={**self.headers, "Content-Type": "application/json"}, body=data, request_timeout=timeout, connect_timeout=15)
         try:
             response = await AsyncHTTPClient().fetch(request, raise_error=False)
         except (OSError, HTTPClientError) as e:
-            raise RpcError(f"Cannot reach the Jupyter server at {self.url}: {e}", "UNREACHABLE") from e
+            raise RpcError(self.unreachable(e), "UNREACHABLE") from e
         if response.code in (401, 403) or (response.code == 302 and "/login" in response.headers.get("Location", "")):
             raise RpcError("The Jupyter server needs a valid token. Paste its full URL, including ?token=…", "AUTH")
         if response.code >= 400:
