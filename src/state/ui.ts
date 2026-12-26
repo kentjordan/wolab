@@ -101,8 +101,9 @@ interface UiState {
   dialog: DialogRequest | null;
   contextMenu: ContextMenuState | null;
   quickOpen: boolean;
-  /** The Claude Code dashboard. */
+  /** The Claude Code dashboard, and the session it opened for. */
   dashboard: boolean;
+  dashboardSession: string | null;
   /** The "Connect to a Jupyter server" dialog. */
   connectJupyter: boolean;
   /** In the code editor, with the lines that are selected. */
@@ -127,6 +128,7 @@ export const uiStore = createStore<UiState>({
   contextMenu: null,
   quickOpen: false,
   dashboard: false,
+  dashboardSession: null,
   connectJupyter: false,
   cursor: null,
 });
@@ -302,9 +304,9 @@ export function closeDiff() {
   uiStore.set({ diff: null });
 }
 
-export function setDashboard(dashboard: boolean) {
+export function setDashboard(dashboard: boolean, session: string | null = null) {
   const { dashboard: before, toasts } = uiStore.get();
-  if (before !== dashboard) uiStore.set({ dashboard, toasts: dashboard ? toasts.filter((t) => !t.action?.session) : toasts });
+  if (before !== dashboard) uiStore.set({ dashboard, dashboardSession: session, toasts: dashboard ? toasts.filter((t) => !t.action?.session) : toasts });
 }
 
 export function setConnectJupyter(connectJupyter: boolean) {

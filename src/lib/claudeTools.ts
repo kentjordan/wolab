@@ -1,4 +1,5 @@
 // Helpers for presenting Claude Code tool calls.
+import { basename } from "./paths";
 
 export type ToolInput = Record<string, unknown>;
 
@@ -121,6 +122,45 @@ export function toolVerb(name: string, input?: ToolInput): string {
   }
 }
 
+/** What Claude asks for, as a line in a list: "Run uv add plotly". */
+export function requestTitle(name: string, input: ToolInput, rel: (p: string) => string): string {
+  const path = modifiedPath(name, input);
+  if (path) return `${name === "Write" ? "Write" : "Edit"} ${basename(path)}`;
+  const target = toolTarget(name, input, rel);
+  switch (name) {
+    case "Bash":
+      // Where it runs is not what tells commands apart.
+      return `Run ${str(input.command).trim().replace(/^cd\s+("[^"]*"|'[^']*'|\S+)\s*&&\s*/, "")}`;
+    case "AskUserQuestion":
+      return splitQuestion(questionsFrom(input)[0]?.question ?? "").ask || "A question";
+    case "WebSearch":
+      return `Search the web for ${target}`;
+    case "Task":
+    case "Agent":
+      return `Subagent: ${target}`;
+    case "ExitPlanMode":
+      return /^plan\b/i.test(target) ? target : target ? `Plan: ${target}` : "Review the plan";
+    default:
+      return `${toolVerb(name, input)} ${target}`.trim();
+  }
+}
+
+/** What Claude asks for, as the question to the user: "Allow Claude to run this command?" */
+export function requestQuestion(name: string, input: ToolInput, rel: (p: string) => string): string {
+  const path = modifiedPath(name, input);
+  const verb = toolVerb(name, input);
+  const known: Record<string, string> = { Bash: "run this command", WebFetch: "open this page", WebSearch: "search the web", Task: "start a subagent", Agent: "start a subagent" };
+  const what = path
+    ? `${name === "Write" ? "write" : "edit"} ${rel(path)}`
+    : (known[name] ?? (verb === name || /^mcp__(?!ade__)/.test(name) ? `use ${verb}` : verb.toLowerCase()));
+  return `Allow Claude to ${what}?`;
+}
+
+/** What Claude gave as the purpose of a request: "Install plotly for the charts". */
+export function purposeOf(name: string, input: ToolInput): string {
+  return str(name === "WebFetch" ? input.prompt : input.description).trim();
+}
+
 /** The command may have changed which packages are installed. */
 export function changesPackages(command: string): boolean {
   return /\b(pip3?|uv|poetry|pdm|conda|mamba|pixi)\b[^\n;&|]*\s(install|uninstall|add|remove|sync|update|upgrade|venv|init|create)\b/.test(command);
@@ -131,16 +171,24 @@ interface PermissionSuggestion {
   mode?: string;
   destination?: string;
   directories?: string[];
-  rules?: { toolName?: string; ruleContent?: string }[];
+  rules?: PermissionRule[];
 }
 
 const folderName = (path: string) => path.replace(/^\/+/, "/").replace(/\/(\*\*?)?$/, "").split("/").pop() || path;
 
-/** A permission rule of Claude Code in words, e.g. Bash(npm test:*) as “npm test …”. */
-function ruleText({ toolName = "", ruleContent = "" }: { toolName?: string; ruleContent?: string }): string {
+interface PermissionRule {
+  toolName?: string;
+  ruleContent?: string;
+}
+
+/** Ends a rule that covers every command with this beginning. */
+const ANY_REST = /(:\*|\s\*)$/;
+
+/** A permission rule of Claude Code in words, e.g. Bash(npm test:*) as “npm test …”, or in short as npm test. */
+function ruleText({ toolName = "", ruleContent = "" }: PermissionRule, short = false): string {
   if (!ruleContent) return `“${toolVerb(toolName)}”`;
-  if (toolName === "Bash") return `“${ruleContent.replace(/(:\*|\s\*)$/, " …")}”`;
-  if (toolName === "WebFetch") return `fetching from ${ruleContent.replace(/^domain:/, "")}`;
+  if (toolName === "Bash") return short ? ruleContent.replace(ANY_REST, "") : `“${ruleContent.replace(ANY_REST, " …")}”`;
+  if (toolName === "WebFetch") return ruleContent.replace(/^domain:/, "");
   if (toolName === "Read" && /^\/\/.*\/\*\*$/.test(ruleContent)) return `reading in ${folderName(ruleContent)}`;
   return `${toolVerb(toolName).toLowerCase()} ${ruleContent}`;
 }
@@ -153,20 +201,47 @@ export function foldersToRead(suggestions: unknown[]): string[] | null {
   return folders.every((f) => f !== undefined) ? [...new Set(folders)] : null;
 }
 
-/** What allowing a request for good means. Claude Code's suggestions for that all apply together. */
-export function alwaysLabel(suggestions: unknown[]): string | null {
-  const list = suggestions.filter((s): s is PermissionSuggestion => !!s && typeof s === "object");
+const suggested = (suggestions: unknown[]) => suggestions.filter((s): s is PermissionSuggestion => !!s && typeof s === "object");
+
+/** What allowing a request for good means, or only until the session ends. Claude Code's suggestions
+ *  for that all apply together. */
+export function alwaysLabel(suggestions: unknown[], session = false): string | null {
+  const list = suggested(suggestions);
   const labels: string[] = [];
   for (const s of list) {
     if (s.type === "setMode" && s.mode) labels.push(s.mode === "acceptEdits" ? "Allow all edits this session" : `Switch to ${s.mode}`);
     else if ((s.type === "addRules" || s.type === "replaceRules") && s.rules?.length) {
-      const rules = s.rules.map(ruleText).join(", ");
-      labels.push(s.destination === "session" ? `Allow ${rules} this session` : `Always allow ${rules}`);
+      const rules = s.rules.map((r) => ruleText(r, session)).join(", ");
+      labels.push(session || s.destination === "session" ? `Allow ${rules} this session` : `Always allow ${rules}`);
     }
   }
   const folders = list.flatMap((s) => (s.type === "addDirectories" ? (s.directories ?? []) : [])).map(folderName);
   if (!folders.length) return labels.join(" and ") || null;
   return labels.length ? `${labels.join(" and ")}, also in ${folders.join(", ")}` : `Allow ${folders.join(", ")} this session`;
+}
+
+/** Commands that add packages to an environment. */
+const ADDS_PACKAGES = /^((uv |python3? -m )?pip3? install|uv add|(poetry|pdm|pixi|pnpm|yarn) add|(conda|mamba|brew) install|npm (i|install|add))$/;
+
+/** What Claude may do from then on without asking: "add other packages". */
+export function alwaysMeans(suggestions: unknown[]): string | null {
+  const list = suggested(suggestions);
+  const rules = list.flatMap((s) => (s.type === "addRules" || s.type === "replaceRules" ? (s.rules ?? []) : []));
+  const commands = rules.filter((r) => r.toolName === "Bash" && r.ruleContent).map((r) => r.ruleContent!);
+  const means: string[] = [];
+  if (list.some((s) => s.type === "setMode" && s.mode === "acceptEdits")) means.push("change any file of this project");
+  if (commands.length) {
+    const names = commands.map((c) => c.replace(ANY_REST, ""));
+    const quoted = names.map((n) => `“${n}”`).join(" or ");
+    means.push(names.every((n) => ADDS_PACKAGES.test(n)) ? "add other packages" : commands.every((c) => ANY_REST.test(c)) ? `run other commands that start with ${quoted}` : `run ${quoted} again`);
+  }
+  for (const r of rules) {
+    if (r.toolName === "WebFetch" && r.ruleContent) means.push(`open other pages of ${r.ruleContent.replace(/^domain:/, "")}`);
+    else if (!r.ruleContent) means.push(r.toolName === "WebSearch" ? "search the web" : `use “${toolVerb(r.toolName ?? "")}”`);
+  }
+  const folders = list.flatMap((s) => (s.type === "addDirectories" ? (s.directories ?? []) : [])).map(folderName);
+  if (folders.length) means.push(`use the files in ${folders.join(", ")}`);
+  return means.join(" and ") || null;
 }
 
 export interface Todo {

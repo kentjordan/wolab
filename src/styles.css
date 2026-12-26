@@ -11,6 +11,8 @@
   --bg-input: #131418;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.085);
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill-more: rgba(120, 120, 128, 0.32);
   --border: #24252c;
   --border-strong: #31333c;
   --text: #dcdee6;
@@ -53,6 +55,8 @@
   --bg-input: #ffffff;
   --bg-hover: rgba(0, 0, 0, 0.045);
   --bg-active: rgba(0, 0, 0, 0.075);
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-more: rgba(120, 120, 128, 0.2);
   --border: #dddcd8;
   --border-strong: #cbcac5;
   --text: #24262c;
@@ -2080,235 +2084,558 @@ button.status-item:hover {
   font-size: 12px;
 }
 
-/* Dashboard: what is running, waiting or interrupted, in every project. */
+/* Dashboard, in the manner of macOS: the sessions of all projects in a sidebar,
+   the selected one next to it. What a session does has one of the system's
+   colors. The selection and the main button follow the chat style. */
 .dash {
-  width: min(1120px, calc(100vw - 48px));
-  height: min(680px, calc(100vh - 96px));
+  --waiting: #ff9f0a;
+  --running: #0a84ff;
+  --stopped: #ff453a;
+  --done: #30d158;
+  --glass: rgba(255, 255, 255, 0.09);
+  --hair: rgba(255, 255, 255, 0.1);
+  --rim: rgba(255, 255, 255, 0.16);
+  --window: var(--bg-editor);
+  --side: color-mix(in srgb, var(--bg-elevated) 95%, #fff);
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow);
+  width: min(1100px, calc(100vw - 48px));
+  height: min(704px, calc(100vh - 80px));
+  border-radius: 26px;
+  background: var(--window);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 32px 80px rgba(0, 0, 0, 0.36), 0 6px 20px rgba(0, 0, 0, 0.14);
+  font-size: 13px;
   outline: none;
+  overflow: hidden;
+  animation: dash-in 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-.dash-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 0 0 6px;
+:root[data-theme="light"] .dash {
+  --waiting: #ff9500;
+  --running: #007aff;
+  --stopped: #ff3b30;
+  --done: #34c759;
+  --glass: rgba(255, 255, 255, 0.8);
+  --hair: rgba(0, 0, 0, 0.09);
+  --rim: transparent;
+  --window: var(--bg-elevated);
+  --side: var(--bg-panel);
 }
 
-.dash-head h2,
-.dash-col-head h3 {
-  margin: 0;
+/* On white the accent may be more vivid than on the cards in the chat. */
+:root[data-theme="light"]:not([data-chat-style="terminal"], [data-chat-style="paper"]) .dash {
+  --ask-fill: color-mix(in oklab, var(--ask-accent) 92%, black);
+}
+
+/* The light edge of a dark window */
+.dash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px var(--rim);
+  pointer-events: none;
+}
+
+.modal-backdrop:has(> .dash) {
+  background: rgba(0, 0, 0, 0.26);
+}
+
+@keyframes dash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash {
+    animation: none;
+  }
+}
+
+.dash .is-waiting {
+  --state: var(--waiting);
+}
+
+.dash .is-running {
+  --state: var(--running);
+}
+
+.dash .is-stopped {
+  --state: var(--stopped);
+}
+
+.dash .is-done {
+  --state: var(--done);
+}
+
+.dash .btn {
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 17px;
+  background: var(--fill);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.dash-head h2 {
-  font-size: 14px;
+.dash .btn:hover:not(:disabled) {
+  background: var(--fill-more);
 }
 
-.dash-columns {
-  flex: 1;
-  min-height: 0;
+.dash .btn.small {
+  height: 26px;
+  padding: 0 11px;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.dash .btn.primary {
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28);
+}
+
+.dash .btn.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ask-fill) 88%, var(--ask-on-fill));
+}
+
+.dash :is(.btn, .dash-round, .dash-group):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ask-fill) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* Buttons of a toolbar float above the window. */
+.dash :is(.dash-round, .dash-open) {
+  height: 32px;
+  background: var(--glass);
+  box-shadow: 0 0 0 0.5px var(--hair), 0 1px 6px rgba(0, 0, 0, 0.08);
+}
+
+.dash-round {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 10px;
+  place-items: center;
+  width: 32px;
+  border-radius: 50%;
 }
 
-.dash-col {
-  min-height: 0;
+.dash-round:hover {
+  background: var(--fill-more);
+}
+
+.dash-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+/* The sidebar */
+.dash-side {
+  flex: 0 0 min(344px, 38%);
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  background: var(--bg-panel);
+  margin: 8px 0 8px 8px;
+  border-radius: 18px;
+  background: var(--side);
+  box-shadow: 0 0 0 0.5px var(--hair), 0 2px 14px rgba(0, 0, 0, 0.07);
+  overflow: hidden;
 }
 
-.dash-col-head {
+.dash-head {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 11px 12px 9px;
+  gap: 8px;
+  height: 52px;
+  padding: 0 10px 0 18px;
 }
 
-.dash-col-head h3 {
-  font-size: 12.5px;
-}
-
-.dash-col-head .history-status {
-  color: var(--text-faint);
-}
-
-.dash-col-head .history-status.st-running {
-  color: var(--claude);
-}
-
-.dash-col-head .history-status.st-needs-input {
-  color: var(--warning);
-}
-
-.dash-col-head .history-status.st-interrupted {
-  color: var(--text-muted);
-}
-
-.dash-count {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+.dash-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .dash-list {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 8px 8px;
+  /* The bar has its place all the time: the rows stay where they are. */
+  overflow-y: scroll;
+  padding: 2px 2px 12px 8px;
 }
 
-.dash-empty {
-  padding: 26px 12px;
-  text-align: center;
-  color: var(--text-faint);
-  font-size: 12px;
+.dash-list::-webkit-scrollbar {
+  width: 6px;
 }
 
-.dash-card {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 11px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
+.dash-list::-webkit-scrollbar-thumb {
+  border-width: 0 1.5px 0 0;
 }
 
-/* The clamp is on the text: WebKit ignores it on a button. */
-.dash-title span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+.dash-list::-webkit-scrollbar-track {
+  margin-bottom: 12px;
 }
 
-.dash-title {
-  text-align: left;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text);
-  overflow-wrap: anywhere;
+.dash-list section + section {
+  margin-top: 12px;
 }
 
-.dash-title:hover {
-  color: var(--accent);
-}
-
-.dash-meta {
+.dash-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: -4px;
-  font-size: 11.5px;
+  gap: 4px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
   color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.dash-project {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.dash-group svg {
+  transition: transform 0.18s;
 }
 
-.dash-tag {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--bg-active);
-  font-size: 10.5px;
-  line-height: 16px;
+.dash-group svg.open {
+  transform: rotate(90deg);
 }
 
-.dash-time {
-  flex-shrink: 0;
+.dash-count {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 
-.dash-activity {
+.dash-count.is-waiting {
+  min-width: 18px;
+  padding: 0 5.5px;
+  border-radius: 9px;
+  background: var(--state);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.dash-list .dash-all {
+  width: calc(100% - 8px);
+  height: 32px;
+  margin: 2px 4px 8px;
+  justify-content: center;
+}
+
+.dash-row {
+  display: grid;
+  grid-template: 18px 17px / 30px minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  column-gap: 10px;
+  width: 100%;
+  height: 50px;
+  padding: 0 10px;
+  border-radius: 10px;
+  text-align: left;
+  outline: none;
+}
+
+.dash-row:hover {
+  background: rgba(120, 120, 128, 0.09);
+}
+
+.dash-row.on {
+  background: var(--ask-bg);
+}
+
+/* The list has the keyboard. */
+.dash-list:focus-within .dash-row.on {
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+}
+
+.dash-tile {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(color-mix(in srgb, var(--state) 84%, #fff), var(--state));
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.18);
+  color: #fff;
+}
+
+.dash-list:focus-within .dash-row.on .dash-tile {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.dash-row b,
+.dash-line {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dash-row b {
+  grid-column: 2 / 4;
+  font-weight: 600;
+}
+
+.dash-line,
+.dash-time {
+  color: var(--text-muted);
   font-size: 12px;
-  color: var(--claude);
-}
-
-.dash-activity.still {
-  color: var(--text-muted);
-}
-
-.dash-activity.stalled {
-  white-space: normal;
-  color: var(--warning);
-}
-
-.dash-activity.failed {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  white-space: normal;
-  color: var(--danger);
-}
-
-.dash-activity.failed svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.dash-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.dash-progress .todo-progress {
+.dash-list:focus-within .dash-row.on :is(.dash-line, .dash-time) {
+  color: color-mix(in oklab, var(--ask-on-fill) 82%, var(--ask-fill));
+}
+
+/* The selected session */
+.dash-detail {
   flex: 1;
-  width: auto;
-}
-
-.dash-actions {
+  min-width: 0;
   display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  flex-direction: column;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-/* Too narrow for three columns: one list, in the same order. */
-@media (max-width: 860px) {
-  .dash-columns {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-  }
+.dash-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 58px 0 28px;
+}
 
-  .dash-col {
-    flex-shrink: 0;
-  }
+.dash-top > div {
+  flex: 1;
+  min-width: 0;
+}
 
-  .dash-list {
-    overflow: visible;
-  }
+.dash-top h3 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 19px;
+}
 
-  .dash-empty {
-    padding: 6px 12px 14px;
-  }
+.dash-top p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-top p::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--state);
+}
+
+.dash-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 28px 20px;
+}
+
+/* What scrolls fades out at the edges, without a line. */
+.dash-body,
+.page .ask-body {
+  -webkit-mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 16px), transparent);
+}
+
+.dash-body > * {
+  flex-shrink: 0;
+}
+
+.dash-detail .markdown {
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.dash-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 14px;
+}
+
+.dash-ask h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Why, in a line or two. */
+.dash-why {
+  grid-column: 1 / 3;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 20px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dash-why .markdown {
+  max-height: 60px;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.dash-why .markdown p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.dash-why .markdown code {
+  padding: 0;
+  background: none;
+}
+
+/* What a request is about: the command, the change, the files. */
+.dash-body > :is(.hl-code, .code-box, .diff-block, .dash-plan, .todo-list) {
+  max-height: none;
+  padding: 14px 16px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fill);
+}
+
+.dash-body > :is(.hl-code, .code-box) {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* Who allows a command should have seen all of it. */
+.dash-body > .hl-code .hl-line {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dash-body > .diff-block {
+  padding: 10px 0;
+  font-size: 12.5px;
+}
+
+.dash-body > .todo-list {
+  gap: 9px;
+  font-size: 13px;
+}
+
+.dash-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 20px 28px;
+}
+
+/* The way out is on the left. */
+.dash-foot > .btn:first-child:not(.primary) {
+  margin-right: auto;
+}
+
+.dash-foot > .btn {
+  min-width: 0;
+}
+
+.dash-foot > .btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-foot.plan {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.dash-foot.plan .permission-actions {
+  display: contents;
+}
+
+.dash-foot.plan .btn {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.dash-foot.plan .btn:not(.primary) {
+  grid-area: 1 / 1;
+}
+
+.dash-foot.plan .text-input {
+  grid-area: 1 / 2;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 17px;
+  background: var(--fill);
+  font-size: 13px;
+}
+
+.dash-foot.plan .text-input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ask-fill) 50%, transparent);
+}
+
+.dash-none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 40px 24px;
+  text-align: center;
+}
+
+.dash-none svg {
+  margin-bottom: 12px;
+  color: var(--text-faint);
+}
+
+.dash-none h3,
+.dash-none p {
+  margin: 0;
+}
+
+.dash-none h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.dash-none p {
+  max-width: 300px;
+  color: var(--text-muted);
+  line-height: 19px;
 }
 
 .claude-mark {
@@ -3094,9 +3421,6 @@ button.diffstat:hover:not(:disabled) {
   border: 1px solid color-mix(in oklab, var(--ask-faint) 35%, var(--bg-elevated));
   background: var(--bg-elevated);
   color: var(--ask-ink);
-}
-
-.read-request.docked {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -3105,7 +3429,7 @@ button.diffstat:hover:not(:disabled) {
   animation: ask-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-:root[data-theme="light"] .read-request.docked {
+:root[data-theme="light"] .read-request {
   box-shadow: 0 10px 26px -2px color-mix(in srgb, var(--ask-fill) 20%, transparent);
 }
 
@@ -3274,9 +3598,8 @@ button.diffstat:hover:not(:disabled) {
 }
 
 /* Questions from Claude, one page each: a sheet along the bottom of the panel,
-   a card on the dashboard. */
+   the right side of the dashboard. */
 .ask {
-  container-type: inline-size;
   flex: 0 1 auto;
   min-height: 0;
   display: flex;
@@ -3288,6 +3611,7 @@ button.diffstat:hover:not(:disabled) {
 }
 
 .ask.sheet {
+  container-type: inline-size;
   /* Leaves some of the conversation in view. A low panel has no room for that. */
   max-height: max(calc(100% - 130px), min(calc(100% - 44px), 340px));
   border-radius: calc(32px * var(--ask-round, 1)) calc(32px * var(--ask-round, 1)) 0 0;
@@ -3307,7 +3631,7 @@ button.diffstat:hover:not(:disabled) {
   }
 }
 
-.ask:has(.ask-pager) {
+.ask.sheet:has(.ask-pager) {
   background: var(--ask-behind);
 }
 
@@ -3568,7 +3892,164 @@ textarea.ask-option::placeholder {
   color: var(--ask-ink);
 }
 
-/* Narrow panels and the columns of the dashboard. */
+/* On the dashboard: the options in one group, as in the settings of macOS. */
+.ask.page {
+  flex: 1;
+  border-radius: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.page .ask-pager {
+  min-height: 0;
+  margin-bottom: -8px;
+  padding: 12px 28px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.page .ask-main {
+  flex: 1;
+  background: none;
+}
+
+.page .ask-body {
+  flex: 1;
+  padding: 14px 18px 20px 28px;
+}
+
+.page .ask-text {
+  padding: 0;
+}
+
+.page .ask-text h3 {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.page .ask-text h3.long {
+  font-size: 17px;
+  line-height: 23px;
+}
+
+.page .ask-text p {
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.page .ask-options {
+  gap: 0;
+  margin-top: 16px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+
+.page .ask-option {
+  grid-template-columns: 18px 1fr;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: none;
+  box-shadow: none;
+}
+
+/* The line between two options begins where their text does. */
+.page .ask-options > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 45px;
+  right: 16px;
+  height: 0.5px;
+  background: var(--hair);
+}
+
+.page .ask-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.page .ask-more {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.page .ask-mark {
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: var(--fill-more);
+}
+
+.page .ask-option.on .ask-mark {
+  border: none;
+  background: radial-gradient(circle, #fff 3.4px, transparent 4px), var(--ask-fill);
+}
+
+.page .ask-option.on input[type="checkbox"] + .ask-mark {
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+}
+
+.page input[type="checkbox"] + .ask-mark {
+  border-radius: 5px;
+}
+
+.page .ask-option:has(input:focus-visible) {
+  outline: 3px solid color-mix(in srgb, var(--ask-fill) 50%, transparent);
+  outline-offset: -3px;
+}
+
+.page textarea.ask-option {
+  padding: 11px 16px 11px 45px;
+  background: linear-gradient(var(--hair), var(--hair)) 45px 0 / calc(100% - 61px) 0.5px no-repeat;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.page textarea.ask-option::placeholder {
+  color: var(--text-faint);
+}
+
+.page textarea.ask-option:is(:focus, .on) {
+  background: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ask-fill) 50%, transparent);
+}
+
+.page .ask-actions {
+  padding: 10px 20px 20px 28px;
+}
+
+.page .ask-actions button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  background: var(--fill);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.page .ask-actions button:hover:not(:disabled) {
+  background: var(--fill-more);
+}
+
+.page .ask-skip {
+  margin-right: auto;
+}
+
+.page .ask-actions .ask-next:not(.quiet, :disabled) {
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* A narrow panel */
 @container (max-width: 330px) {
   .ask-body {
     padding: 18px 4px 0 14px;
@@ -3635,7 +4116,7 @@ textarea.ask-option::placeholder {
 
 @media (prefers-reduced-motion: reduce) {
   .ask.sheet,
-  .read-request.docked,
+  .read-request,
   .ask-body {
     animation: none;
   }
@@ -6200,6 +6681,7 @@ iframe.viz-frame:not(.fill) {
 .permission-card .hl-code {
   background: var(--bg-editor);
 }
+
 
 .diff-line {
   display: flex;

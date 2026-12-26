@@ -53,7 +53,7 @@ import { ClaudeMark } from "./ClaudeMark";
 import { Composer } from "./Composer";
 import { shortDate } from "./dates";
 import { focusComposer } from "./focus";
-import { QuestionSheet } from "./QuestionCard";
+import { OpenQuestions } from "./QuestionCard";
 import { ReadRequest } from "./ReadRequest";
 import { SignIn } from "./SignIn";
 import { TodoList } from "./ToolViews";
@@ -287,7 +287,7 @@ function DropZone({ onDone }: { onDone: () => void }) {
 const STATUS_INFO: Record<ConversationStatus, { label: string; Icon: typeof CircleCheck }> = {
   running: { label: "Running", Icon: LoaderCircle },
   "needs-input": { label: "Needs your input", Icon: CircleExclamationPoint },
-  interrupted: { label: "Interrupted", Icon: CircleStop },
+  interrupted: { label: "Stopped", Icon: CircleStop },
   error: { label: "Ended with an error", Icon: CircleX },
   done: { label: "Done", Icon: CircleCheck },
 };
@@ -615,7 +615,7 @@ function Prompt() {
   const listed = (r: PermissionItem) => items.some((it) => it.kind === "tool" && it.id === r.toolUseId && !it.parent);
   return (
     <>
-      {first && (reads.length ? <ReadRequest key="read" requests={reads} docked named={!reads.every(listed)} /> : <QuestionSheet key={first.id} item={first} />)}
+      {first && (reads.length ? <ReadRequest key="read" requests={reads} named={!reads.every(listed)} /> : <OpenQuestions sheet key={first.id} item={first} />)}
       {(!first || filledFor === first.id) && <Composer />}
     </>
   );

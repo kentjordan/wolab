@@ -70,7 +70,7 @@ function DashboardButton() {
   const open = useStore(uiStore, (s) => s.dashboard);
   const waiting = useStore(conversationsStore, (s) => s.live.filter((c) => c.status === "needs-input").length);
   const running = useStore(conversationsStore, (s) => s.live.length) - waiting;
-  const state = waiting ? `${waiting} need${waiting === 1 ? "s" : ""} input` : running ? `${running} running` : "";
+  const state = waiting ? `${waiting} need${waiting === 1 ? "s" : ""} you` : running ? `${running} running` : "";
   return (
     <button className={`titlebar-claude${open ? " on" : ""}`} title={`Claude Code dashboard${state ? ` (${state})` : ""} ⇧⌘D`} aria-label="Claude Code dashboard" onClick={() => setDashboard(!open)}>
       <LayoutDashboard size={15} />

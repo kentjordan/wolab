@@ -270,7 +270,7 @@ export async function quitApp() {
   if (running) {
     const ok = await confirmDialog(
       running === 1 ? "Claude is still working" : `Claude is still working in ${running} conversations`,
-      `Quitting stops ${running === 1 ? "it" : "them"}. You can resume later from the Claude Code dashboard, under Interrupted.`,
+      `Quitting stops ${running === 1 ? "it" : "them"}. You can resume later from the Claude Code dashboard, under Stopped.`,
       "Quit anyway",
       true,
     );

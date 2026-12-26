@@ -11,59 +11,52 @@ import { useRel, useRespond } from "./scope";
 const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
 const unique = (list: string[]) => [...new Set(list)];
 
-interface Props {
-  requests: PermissionItem[];
-  /** In the panel, instead of the message box. */
-  docked?: boolean;
-  /** The files are not listed above. */
-  named?: boolean;
+/** The files Claude waits to read, in words. `named`: they are not listed next to it. */
+export function aboutReads(requests: PermissionItem[], rel: (path: string) => string, named = false) {
+  const count = requests.length;
+  const files = requests.map((r) => String(r.input.file_path ?? ""));
+  const names = files.map(basename);
+  const folders = unique(files.map(dirname)).map((f) => (rel(f) === "." ? "the project folder" : rel(f)));
+  // What Claude Code offers to remember: usually the folders of the files.
+  const offers = requests.map((r) => foldersToRead(r.suggestions));
+  const open = offers.every((o) => o?.length) ? unique(offers.flatMap((o) => o ?? [])) : [];
+  return {
+    title: `Allow Claude to read ${count === 1 ? names[0] : `${count} files`}?`,
+    place:
+      named && count > 1
+        ? folders.length === 1
+          ? `${and(names)} in ${folders[0]}`
+          : and(files.map(rel))
+        : `${count === 1 ? "It is" : folders.length > 1 ? "They are" : count === 2 ? "Both are" : "All are"} in ${and(folders)}`,
+    files,
+    names,
+    oneFolder: folders.length === 1,
+    /** Folders that Claude may read in for the rest of the session. */
+    offer: open.length ? { label: `Allow the ${and(open.map(basename))} folder${open.length === 1 ? "" : "s"} this session`, where: open.length === 1 ? "this folder" : "these folders" } : null,
+  };
 }
 
-export function ReadRequest({ requests, docked, named }: Props) {
-  const rel = useRel();
+/** In the panel, instead of the message box. */
+export function ReadRequest({ requests, named }: { requests: PermissionItem[]; named: boolean }) {
   const respond = useRespond();
   const ref = useRef<HTMLDivElement>(null);
   const shownAt = useRef(0);
   const count = requests.length;
-  const files = requests.map((r) => String(r.input.file_path ?? ""));
-  const folders = unique(files.map(dirname)).map((f) => (rel(f) === "." ? "the project folder" : rel(f)));
-  const names = files.map(basename);
-
-  const title = `Allow Claude to read ${count === 1 ? names[0] : `${count} files`}?`;
-  const place =
-    named && count > 1
-      ? folders.length === 1
-        ? `${and(names)} in ${folders[0]}`
-        : and(files.map(rel))
-      : `${count === 1 ? "It is" : folders.length > 1 ? "They are" : count === 2 ? "Both are" : "All are"} in ${and(folders)}`;
+  const { title, place, files, offer } = aboutReads(requests, useRel(), named);
   const these = count === 1 ? "this file" : count === 2 ? "these two files" : `these ${count} files`;
-
-  // What Claude Code offers to remember: usually the folders of the files.
-  const offers = requests.map((r) => foldersToRead(r.suggestions));
-  const open = unique(offers.flatMap((o) => o ?? []));
-  const always = offers.every((o) => o?.length)
-    ? {
-        label: `Allow the ${and(open.map(basename))} folder${open.length === 1 ? "" : "s"} this session`,
-        text: `Claude reads anything in ${open.length === 1 ? "this folder" : "these folders"} without asking, until this session ends.`,
-        decision: "session" as const,
-      }
-    : {
-        label: requests.every((r) => alwaysLabel(r.suggestions)) ? alwaysLabel(requests.flatMap((r) => r.suggestions)) : null,
-        text: "Claude does not ask about this again.",
-        decision: "always" as const,
-      };
+  const always = requests.every((r) => alwaysLabel(r.suggestions)) ? alwaysLabel(requests.flatMap((r) => r.suggestions)) : null;
 
   const answer = (decision: Decision) => {
     // Another file may have joined just now. Nobody has read that yet.
     if (Date.now() - shownAt.current < 400) return;
     for (const r of requests) respond(r.id, decision);
-    if (docked) focusComposer();
+    focusComposer();
   };
 
   useLayoutEffect(() => {
-    if (!shownAt.current && docked && mayTakeFocus()) ref.current?.querySelector("button")?.focus({ preventScroll: true });
+    if (!shownAt.current && mayTakeFocus()) ref.current?.querySelector("button")?.focus({ preventScroll: true });
     shownAt.current = Date.now();
-  }, [count, docked]);
+  }, [count]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -74,7 +67,7 @@ export function ReadRequest({ requests, docked, named }: Props) {
   };
 
   return (
-    <div className={`read-request${docked ? " docked" : ""}`} ref={ref} role="group" aria-label={title} onKeyDown={onKeyDown}>
+    <div className="read-request" ref={ref} role="group" aria-label={title} onKeyDown={onKeyDown}>
       <h3 title={files.join("\n")}>{title}</h3>
       <p>{place}</p>
       <div className="read-choices">
@@ -88,7 +81,11 @@ export function ReadRequest({ requests, docked, named }: Props) {
           }
           onClick={() => answer("allow")}
         />
-        {always.label && <Choice icon={<Folder size={16} />} label={always.label} text={always.text} onClick={() => answer(always.decision)} />}
+        {offer ? (
+          <Choice icon={<Folder size={16} />} label={offer.label} text={`Claude reads anything in ${offer.where} without asking, until this session ends.`} onClick={() => answer("session")} />
+        ) : (
+          always && <Choice icon={<Folder size={16} />} label={always} text="Claude does not ask about this again." onClick={() => answer("always")} />
+        )}
         <Choice icon={<X size={16} />} label="Deny" text={`Claude does not read ${count === 1 ? "this file" : "these files"}.`} onClick={() => answer("deny")} />
       </div>
     </div>

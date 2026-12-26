@@ -134,13 +134,13 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   project. Data files go through the DuckDB sidecar, which pages, sorts, filters and profiles
   server-side (database files are opened read-only).
 - **Claude Code.** Each conversation has its own `ClaudeSDKClient` in the project folder and
-  goes on when you open another one; the dashboard shows them all. Permission prompts come
-  through `can_use_tool` and are answered in the panel or in a review tab. New conversations
-  start in Manual mode with extra high effort. Each message carries an `<ide_context>` block
-  (active file, selection, notebook state). Claude also gets
-  in-process IDE tools on the `ade` MCP server: `notebook_state`, `run_cells`,
-  `arrange_cells`, `open_visualization` and `open_file` (the name `ide` is reserved by
-  Claude Code). Your own MCP servers can be enabled in the `/` menu.
+  goes on when you open another one. The dashboard lists what they wait for, do and did last,
+  in all projects. Permission prompts come through `can_use_tool` and are answered in the
+  panel, in a review tab or on the dashboard. New conversations start in Manual mode with
+  extra high effort. Each message carries an `<ide_context>` block (active file, selection,
+  notebook state). Claude also gets in-process IDE tools on the `ade` MCP server:
+  `notebook_state`, `run_cells`, `arrange_cells`, `open_visualization` and `open_file` (the
+  name `ide` is reserved by Claude Code). Your own MCP servers can be enabled in the `/` menu.
 - **Messages.** What you send while Claude works waits in Claude Code's own queue; until it is
   taken up, you can edit it, remove it or send it at once. Files, folders and pictures can be
   dropped or pasted into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`).

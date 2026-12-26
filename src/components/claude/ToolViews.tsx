@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { countLines, todosFrom, type Todo, type ToolInput } from "../../lib/claudeTools";
+import { countLines, todosFrom, toolTarget, type Todo, type ToolInput } from "../../lib/claudeTools";
 import { diffPassage, type DiffOp } from "../../lib/lineDiff";
+import { extname } from "../../lib/paths";
 import { formatShell, HighlightedCode, languageForFile, useColorizedLines } from "../common/Code";
 import { Markdown } from "../common/Markdown";
-import { CircleCheck, CircleDashed, LoaderCircle } from "../icons";
+import { CircleCheck, CircleDashed, CircleQuestionMark, FileDiff, FileText, Globe, Image, ListTodo, LoaderCircle, Search, Sparkles, SquareTerminal, Wrench } from "../icons";
+import { useRel } from "./scope";
 
 /** Re-render every `ms` while `enabled` (for elapsed timers). */
 export function useNow(enabled: boolean, ms = 1000) {
@@ -33,6 +35,31 @@ export function formatElapsed(ms: number) {
 
 function str(v: unknown) {
   return typeof v === "string" ? v : "";
+}
+
+const PICTURES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "ico", "heic", "avif"]);
+
+const TOOL_ICONS: Record<string, typeof Wrench> = {
+  Bash: SquareTerminal,
+  Write: FileDiff,
+  Edit: FileDiff,
+  MultiEdit: FileDiff,
+  NotebookEdit: FileDiff,
+  Glob: Search,
+  Grep: Search,
+  WebFetch: Globe,
+  WebSearch: Globe,
+  TodoWrite: ListTodo,
+  ExitPlanMode: ListTodo,
+  AskUserQuestion: CircleQuestionMark,
+  Task: Sparkles,
+  Agent: Sparkles,
+};
+
+/** `path`: what it reads, if it is a file. */
+export function ToolIcon({ name, path, size }: { name: string; path?: string; size: number }) {
+  const Icon = name === "Read" ? (PICTURES.has(extname(path ?? "")) ? Image : FileText) : (TOOL_ICONS[name] ?? Wrench);
+  return <Icon size={size} />;
 }
 
 const DIFF_SIGN: Record<DiffOp["type"], string> = { add: "+", del: "−", equal: " " };
@@ -128,7 +155,7 @@ export function CodeBox({ children, className }: { children: ReactNode; classNam
   return <pre className={`code-box ${className ?? ""}`}>{children}</pre>;
 }
 
-/** Tool-specific body shown when a tool card (or permission prompt) is expanded. */
+/** Tool-specific body shown when a tool card is expanded. */
 export function ToolInputView({ name, input }: { name: string; input: ToolInput }) {
   switch (name) {
     case "Bash":
@@ -154,4 +181,16 @@ export function ToolInputView({ name, input }: { name: string; input: ToolInput 
     default:
       return Object.keys(input).length ? <HighlightedCode code={JSON.stringify(input, null, 2)} language="json" /> : null;
   }
+}
+
+/** What exactly a request is about: the command, the change, the address. */
+export function RequestSubject({ name, input }: { name: string; input: ToolInput }) {
+  const rel = useRel();
+  if (name === "Bash") {
+    const command = formatShell(str(input.command));
+    return <HighlightedCode code={command} language="shell" lineNumbers={command.includes("\n")} />;
+  }
+  if (name === "WebFetch" || name === "WebSearch") return <CodeBox>{str(input.url ?? input.query)}</CodeBox>;
+  if (name.startsWith("mcp__ade__")) return <CodeBox>{toolTarget(name, input, rel)}</CodeBox>;
+  return <ToolInputView name={name} input={input} />;
 }

@@ -7,7 +7,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { attachmentFor, attachmentLabel, sameAttachment, savePicture, type Attachment, type Lines } from "../lib/attachments";
 import { errorMessage, ipc, type ClaudeInfo } from "../lib/ipc";
-import { toolTarget, toolVerb, type ToolInput } from "../lib/claudeTools";
+import { toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
 import type { ClaudeModel } from "../lib/models";
 import { basename, relative } from "../lib/paths";
 import { createStore, storage } from "../lib/store";
@@ -50,7 +50,7 @@ import { flushAllNotebooks, peekNotebookSession } from "./notebook";
 import { projectStore } from "./project";
 import { confirmDialog, notify, setDashboard, setPanel, uiStore } from "./ui";
 
-export { awaitedInput, conversationStatus, isOpenQuestion, isOpenRead, type ChatItem, type ConversationStatus, type Decision, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
+export { awaitedInput, conversationStatus, isOpenQuestion, isOpenRead, lastSaid, needsGoAhead, WITH_ANSWER, type ChatItem, type ConversationStatus, type Decision, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
 export { historyStore, listAllEntries, type ConversationEntry } from "./conversationHistory";
 
 interface ClaudeState extends ConversationState {
@@ -91,10 +91,9 @@ export interface ConversationSummary {
   activity: string | null;
   stalled: boolean;
   startedAt: number;
-  awaitingSince: number;
   /** Unanswered approvals and questions. */
   requests: PermissionItem[];
-  todos: { done: number; total: number } | null;
+  todos: Todo[];
   /** The panel shows it right now. */
   active: boolean;
 }
@@ -123,7 +122,7 @@ const host: ConversationHost = {
       notify("warning", question ? "Claude has a question" : "Claude needs your approval", describe(conv), 15_000, {
         label: "Review",
         session: true,
-        run: () => setDashboard(true),
+        run: () => setDashboard(true, conv.id),
       });
     }
   },
@@ -246,9 +245,8 @@ function summarize(conv: Conversation): ConversationSummary {
     activity: idle ? backgroundActivity(s.tasks) : s.activity,
     stalled: s.stalled,
     startedAt: idle ? Math.min(...s.tasks.map((t) => t.startedAt)) : s.turnStartedAt,
-    awaitingSince: s.awaitingSince,
     requests: conv.requests,
-    todos: progress(conv),
+    todos: s.todos,
     active: conv === active,
   };
 }
@@ -266,10 +264,8 @@ function sameSummary(a: ConversationSummary, b: ConversationSummary) {
     a.activity === b.activity &&
     a.stalled === b.stalled &&
     a.startedAt === b.startedAt &&
-    a.awaitingSince === b.awaitingSince &&
     a.active === b.active &&
-    a.todos?.done === b.todos?.done &&
-    a.todos?.total === b.todos?.total &&
+    a.todos === b.todos &&
     a.requests.length === b.requests.length &&
     a.requests.every((r, i) => r === b.requests[i])
   );
@@ -455,6 +451,11 @@ export function conversationItems(id: string): ChatItem[] | null {
   return live.get(id)?.state.items ?? (claudeStore.get().conversationId === id ? claudeStore.get().items : null);
 }
 
+/** The messages of a conversation as they are now, or else as they were saved. */
+export async function readConversation(root: string, id: string): Promise<ChatItem[]> {
+  return conversationItems(id) ?? (await loadMessages(root, id))?.items ?? [];
+}
+
 /** Stop the active conversation's turn, or that of a given one. */
 export async function interrupt(id?: string) {
   await (id ? live.get(id) : active)?.interrupt();
@@ -570,7 +571,7 @@ export async function newChat() {
     notify("info", waiting ? "Waiting for you in the background" : "Still running in the background", previous.title, 6000, {
       label: "Dashboard",
       session: true,
-      run: () => setDashboard(true),
+      run: () => setDashboard(true, previous.id),
     });
   }
 }

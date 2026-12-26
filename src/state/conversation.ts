@@ -44,6 +44,9 @@ export type ChatItem =
       input: ToolInput;
       suggestions: unknown[];
       description?: string;
+      /** What Claude said right before: why it asks. */
+      said: string;
+      askedAt: number;
       status: "pending" | "allowed" | "session" | "always" | "denied" | "cancelled";
     }
   | {
@@ -90,9 +93,8 @@ export interface ConversationState {
   phase: Phase;
   activity: string | null;
   awaitingPermission: boolean;
-  /** When the current turn began, and when it began waiting for an answer (0: neither). */
+  /** When the current turn began (0: there is none). */
   turnStartedAt: number;
-  awaitingSince: number;
   items: ChatItem[];
   queue: QueuedMessage[];
   todos: Todo[];
@@ -123,7 +125,6 @@ export function emptyState(settings: ConversationSettings): ConversationState {
     activity: null,
     awaitingPermission: false,
     turnStartedAt: 0,
-    awaitingSince: 0,
     items: [],
     queue: [],
     todos: [],
@@ -226,6 +227,9 @@ export function awaitedInput(s: Pick<ConversationState, "awaitingPermission" | "
 export const isOpenQuestion = (it: ChatItem): boolean =>
   it.kind === "permission" && it.status === "pending" && it.toolName === "AskUserQuestion" && questionsFrom(it.input).length > 0;
 
+/** Whether a request can be allowed as it is, without an answer of the user's own. */
+export const needsGoAhead = (it: PermissionItem): boolean => !INTERACTIVE_TOOLS.has(it.toolName);
+
 /** Files that Claude waits to read. */
 export const isOpenRead = (it: ChatItem): boolean => it.kind === "permission" && it.status === "pending" && it.toolName === "Read";
 
@@ -243,6 +247,27 @@ export function conversationStatus(list: ChatItem[], live?: { phase: Phase; awai
   if (lastUser === -1) return "done";
   // The turn never finished: it failed, or it was cut off (restarted, or the app quit).
   return turn.some((it) => it.kind === "notice" && it.level === "error") ? "error" : "interrupted";
+}
+
+/** What Claude said last in the current turn. */
+export function lastSaid(list: ChatItem[]): string {
+  for (let i = list.length - 1; i >= 0 && list[i].kind !== "user"; i--) {
+    const it = list[i];
+    if (it.kind === "text" && !it.parent && it.text.trim()) return it.text.trim();
+  }
+  return "";
+}
+
+/** What Claude said right before it uses a tool. Nothing if it has done something else since. */
+function saidBefore(list: ChatItem[], toolUseId: unknown): string {
+  const tool = list.find((it) => it.id === toolUseId);
+  const startedAt = tool?.kind === "tool" ? tool.startedAt : Date.now();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const it = list[i];
+    if (it.kind === "text" && !it.parent) return it.text.trim();
+    if (it.kind === "user" || (it.kind === "tool" && it.endedAt && it.endedAt < startedAt)) break;
+  }
+  return "";
 }
 
 /** What Claude did last, in a few words. */
@@ -592,7 +617,7 @@ export class Conversation {
     this.cancelRequests();
     this.finishStreaming("error");
     const ending = this.endProcess();
-    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent });
+    this.patch({ phase: "idle", activity: null, awaitingPermission: false, turnStartedAt: 0, stalled: false, trouble: null, queue: [], ...this.unsent });
     await ending;
   }
 
@@ -740,7 +765,7 @@ export class Conversation {
       this.host.settled(this, "turn");
     };
     if (phase === "starting" || !procId) return giveUp();
-    this.patch({ activity: "Stopping…", awaitingPermission: false, awaitingSince: 0 });
+    this.patch({ activity: "Stopping…", awaitingPermission: false });
     this.cancelRequests();
     try {
       if (!goOnWithQueue) await this.withdraw([...this.state.queue].reverse(), true);
@@ -777,7 +802,7 @@ export class Conversation {
 
   private requestSettled(activity: string) {
     const next = this.requests[0];
-    this.patch(next ? { activity: waitingFor(next.toolName, next.input) } : { awaitingPermission: false, awaitingSince: 0, activity });
+    this.patch(next ? { activity: waitingFor(next.toolName, next.input) } : { awaitingPermission: false, activity });
   }
 
   async setPermissionMode(mode: PermissionMode) {
@@ -843,7 +868,7 @@ export class Conversation {
     this.at = Date.now();
     this.currentMessageId = null;
     this.cancelRequests();
-    this.patch({ phase: "idle", items: this.items, activity: null, awaitingPermission: false, turnStartedAt: 0, awaitingSince: 0, stalled: false, trouble: null, queue: [], ...this.unsent, ...patch });
+    this.patch({ phase: "idle", items: this.items, activity: null, awaitingPermission: false, turnStartedAt: 0, stalled: false, trouble: null, queue: [], ...this.unsent, ...patch });
     this.host.settled(this, "turn");
   }
 
@@ -853,7 +878,7 @@ export class Conversation {
     this.at = Date.now();
     this.currentMessageId = null;
     this.cancelRequests();
-    this.patch({ phase: "working", items: this.items, activity: "Thinking…", awaitingPermission: false, turnStartedAt: Date.now(), awaitingSince: 0, stalled: false, trouble: null, ...patch });
+    this.patch({ phase: "working", items: this.items, activity: "Thinking…", awaitingPermission: false, turnStartedAt: Date.now(), stalled: false, trouble: null, ...patch });
   }
 
   private cancelRequests() {
@@ -1203,13 +1228,14 @@ export class Conversation {
       input: (msg.input ?? {}) as ToolInput,
       suggestions: Array.isArray(msg.suggestions) ? msg.suggestions : [],
       description: msg.title ?? msg.description ?? undefined,
+      said: saidBefore(this.items, msg.tool_use_id),
+      askedAt: Date.now(),
       status: "pending",
     };
     this.upsert(request);
     this.at = Date.now();
     this.patch({
       awaitingPermission: true,
-      awaitingSince: this.state.awaitingSince || Date.now(),
       activity: waitingFor(msg.tool_name, msg.input),
     });
     this.host.needsInput(this, request);

@@ -67,6 +67,7 @@ export {
   ShieldExclamationPoint,
   Sparkles,
   Square,
+  SquarePen,
   SquareTerminal,
   Sun,
   Terminal,

@@ -1,6 +1,6 @@
 // Questions from Claude (its AskUserQuestion tool), one page per question. In
-// the panel they take the place of the message box, on the dashboard they are a
-// card. The conversation keeps a short list of the answers.
+// the panel they take the place of the message box, on the dashboard they fill
+// its right side. The conversation keeps a short list of the answers.
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { questionsFrom, splitQuestion, type Question } from "../../lib/claudeTools";
 import { createStore, useStore } from "../../lib/store";
@@ -43,18 +43,9 @@ function answersOf(questions: Question[], draft: Draft): Record<string, string> 
   return answers;
 }
 
-/** The open question in the Claude panel, along its bottom edge. */
-export function QuestionSheet({ item }: { item: PermissionItem }) {
+/** `sheet`: in the Claude panel, along its bottom edge. Otherwise on the dashboard. */
+export function OpenQuestions({ item, sheet = false }: { item: PermissionItem; sheet?: boolean }) {
   const questions = useMemo(() => questionsFrom(item.input), [item.input]);
-  return <OpenQuestions item={item} questions={questions} sheet />;
-}
-
-export function QuestionCard({ item }: { item: PermissionItem }) {
-  const questions = useMemo(() => questionsFrom(item.input), [item.input]);
-  return item.status === "pending" ? <OpenQuestions item={item} questions={questions} /> : <ClosedQuestions item={item} questions={questions} />;
-}
-
-function OpenQuestions({ item, questions, sheet = false }: { item: PermissionItem; questions: Question[]; sheet?: boolean }) {
   const respond = useRespond();
   const draft = useStore(drafts, (s) => s[item.id] ?? EMPTY);
   const card = useRef<HTMLDivElement>(null);
@@ -159,7 +150,7 @@ function OpenQuestions({ item, questions, sheet = false }: { item: PermissionIte
   }, [typed, page]);
 
   return (
-    <div className={`ask ${sheet ? "sheet" : "card"}`} ref={card} role="group" aria-labelledby={`ask-${item.id}`} onKeyDown={onKeyDown}>
+    <div className={`ask ${sheet ? "sheet" : "page"}`} ref={card} role="group" aria-labelledby={`ask-${item.id}`} onKeyDown={onKeyDown}>
       {last > 0 && (
         <div className="ask-pager">
           {page > 0 && (
@@ -243,8 +234,10 @@ function OpenQuestions({ item, questions, sheet = false }: { item: PermissionIte
   );
 }
 
-function ClosedQuestions({ item, questions }: { item: PermissionItem; questions: Question[] }) {
-  const answered = item.status === "allowed" || item.status === "always";
+/** What stays of them in the conversation. */
+export function QuestionCard({ item }: { item: PermissionItem }) {
+  const questions = useMemo(() => questionsFrom(item.input), [item.input]);
+  const answered = item.status === "allowed";
   const answers = (item.input.answers ?? {}) as Record<string, unknown>;
   return (
     <div className={`permission-card ${item.status}`}>

@@ -1,9 +1,9 @@
 import { memo, useContext, useMemo, useState } from "react";
 import { EDIT_TOOLS, readableResult, toolTarget, toolVerb } from "../../lib/claudeTools";
-import { basename, dirname, extname } from "../../lib/paths";
+import { basename, dirname } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore } from "../../state/auth";
-import { claudeStore, isOpenQuestion, openSignIn, sendAgain, sendMessage, type ChatItem } from "../../state/claude";
+import { claudeStore, openSignIn, sendAgain, sendMessage, type ChatItem } from "../../state/claude";
 import { openReview } from "../../state/reviews";
 import { Markdown } from "../common/Markdown";
 import { openProjectPath } from "../common/openPath";
@@ -13,19 +13,12 @@ import {
   ChevronRight,
   CircleCheck,
   CircleX,
-  FileDiff,
-  FileText,
-  Globe,
-  Image,
   ListTodo,
   LoaderCircle,
   Maximize2,
-  Search,
   ShieldExclamationPoint,
   Sparkles,
-  SquareTerminal,
   TriangleExclamationPoint,
-  Wrench,
   Info,
 } from "../icons";
 import { AttachmentChip, Picture } from "./Attachments";
@@ -33,39 +26,11 @@ import { ApprovalDecision, PlanDecision } from "./Decision";
 import { mayTakeFocus } from "./focus";
 import { QuestionCard } from "./QuestionCard";
 import { ConversationScope, useRel, useRespond } from "./scope";
-import { diffStat, formatDuration, ToolInputView, TodoFromInput, useNow, CodeBox } from "./ToolViews";
+import { CodeBox, diffStat, formatDuration, TodoFromInput, ToolIcon, ToolInputView, useNow } from "./ToolViews";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 type PermissionItem = Extract<ChatItem, { kind: "permission" }>;
 
-function ToolIcon({ name, path }: { name: string; path: string }) {
-  switch (name) {
-    case "Bash":
-      return <SquareTerminal size={13} />;
-    case "Read":
-      return PICTURES.has(extname(path)) ? <Image size={15} /> : <FileText size={15} />;
-    case "Write":
-    case "Edit":
-    case "MultiEdit":
-    case "NotebookEdit":
-      return <FileDiff size={13} />;
-    case "Glob":
-    case "Grep":
-      return <Search size={13} />;
-    case "WebFetch":
-    case "WebSearch":
-      return <Globe size={13} />;
-    case "TodoWrite":
-      return <ListTodo size={13} />;
-    case "Task":
-    case "Agent":
-      return <Sparkles size={13} />;
-    default:
-      return <Wrench size={13} />;
-  }
-}
-
-const PICTURES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "ico", "heic", "avif"]);
 const FILE_INPUT_TOOLS = new Set(["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
 
 export const ChatItemView = memo(function ChatItemView({
@@ -236,7 +201,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
     <div className={`tool-card ${declined ? "declined" : item.status}${isRead ? " read" : ""}`}>
       <div className="tool-head" onClick={() => setOpen(!showOpen)}>
         <span className="tool-icon">
-          <ToolIcon name={item.name} path={filePath} />
+          <ToolIcon name={item.name} path={filePath} size={isRead ? 15 : 13} />
         </span>
         <span className="tool-verb">{toolVerb(item.name, item.input)}</span>
         {filePath ? (
@@ -321,7 +286,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
 }
 
 function PermissionCard({ item }: { item: PermissionItem }) {
-  if (item.toolName === "AskUserQuestion" && (item.status !== "pending" || isOpenQuestion(item))) return <QuestionCard item={item} />;
+  if (item.toolName === "AskUserQuestion" && item.status !== "pending") return <QuestionCard item={item} />;
   if (item.toolName === "ExitPlanMode") return <PlanCard item={item} />;
   return <ApprovalCard item={item} />;
 }
@@ -330,8 +295,7 @@ function ApprovalCard({ item }: { item: PermissionItem }) {
   const rel = useRel();
   const respond = useRespond();
   const scope = useContext(ConversationScope);
-  const inPanel = scope === null;
-  const [takeFocus] = useState(() => inPanel && mayTakeFocus());
+  const [takeFocus] = useState(mayTakeFocus);
   const pending = item.status === "pending";
   const target = toolTarget(item.toolName, item.input, rel);
   return (
