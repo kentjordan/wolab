@@ -73,7 +73,9 @@ src/                          React frontend
   state/                      stores: project, editor tabs, conversations, sign-in, notebooks, terminal, ui
   lib/                        IPC types, notebook format, matching and merging of cells, diffs
   components/
-    Welcome.tsx               start screen: templates, recent projects, sign-in
+    Start.tsx                 start screen: templates, recent projects, sign-in
+    StartWindow.tsx           its frame, which the setup window has as well
+    NewProject.tsx            the dialog for a new project
     explorer/                 project tree (create/rename/move/delete, dirty + agent badges)
     editor/                   Monaco code editor, tabs, conflict bar, diff view
     notebook/                 notebook view for marimo (.py) and Jupyter (.ipynb)
@@ -93,6 +95,7 @@ src-tauri/src/                Rust backend
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   sidecar.rs, setup_window.rs the Python helpers; the window that installs what they need
+  window.rs, recent.rs        small window for the start screen; what it says about a project
   templates.rs                new projects
 src-tauri/templates/          their files for AI agents (AGENTS.md, CLAUDE.md, .claude/)
 src-tauri/resources/

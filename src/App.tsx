@@ -1,12 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ipc } from "./lib/ipc";
 import { useStore } from "./lib/store";
 import { closeTab, editorStore, saveAll, saveFile, setActive } from "./state/editor";
 import { projectStore, setInlineEdit } from "./state/project";
 import { setDashboard, setPanel, togglePanel, uiStore } from "./state/ui";
 import { checkSetup } from "./state/setup";
-import { pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
+import { hasLastProject, pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
 import { authStore } from "./state/auth";
 import { closeAllViz } from "./state/viz";
 import { busyConversations, closeSignIn, loadClaudeInfo } from "./state/claude";
@@ -15,7 +16,8 @@ import { Dashboard } from "./components/claude/Dashboard";
 import { SignInDialog } from "./components/claude/SignIn";
 import { ConnectServerDialog } from "./components/servers/ConnectServer";
 import { focusComposer } from "./components/claude/focus";
-import { NewProjectDialog, Welcome } from "./components/Welcome";
+import { NewProjectDialog } from "./components/NewProject";
+import { Start } from "./components/Start";
 import { jupyterHasPendingSaves } from "./state/jupyter";
 import { closeNewProject, newProjectStore } from "./state/newProject";
 import { DiffView } from "./components/editor/DiffView";
@@ -35,9 +37,13 @@ export default function App() {
     document.documentElement.dataset.chatStyle = chatStyle;
   }, [chatStyle]);
 
+  // The project that was open last comes back without the start screen in between.
+  const [restoring, setRestoring] = useState(hasLastProject);
   useEffect(() => {
-    void restoreLastProject();
+    void restoreLastProject().finally(() => setRestoring(false));
   }, []);
+  const inProject = root !== null || restoring;
+  const fits = useWindowSize(inProject);
 
   useSetup();
   useGlobalShortcuts();
@@ -46,13 +52,18 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar />
-      <div className="workbench">
-        <ActivityBar />
-        {root ? <Workbench /> : <Welcome />}
-      </div>
-      {root && <VizDock />}
-      <StatusBar />
+      {fits && !inProject && <Start />}
+      {fits && inProject && (
+        <>
+          <TitleBar />
+          <div className="workbench">
+            <ActivityBar />
+            {root && <Workbench />}
+          </div>
+          {root && <VizDock />}
+          <StatusBar />
+        </>
+      )}
       {root && (
         <Guard what="A chart window" place="overlay" onClose={closeAllViz}>
           <VizWindows />
@@ -71,6 +82,23 @@ export default function App() {
       </Guard>
     </div>
   );
+}
+
+/** The window is small for the start screen and large for a project. Whether it has the right
+ *  size by now: until then nothing is drawn, so that nothing jumps. */
+function useWindowSize(inProject: boolean) {
+  const [size, setSize] = useState(inProject);
+  useLayoutEffect(() => {
+    let current = true;
+    void ipc
+      .fitWindow(inProject)
+      .catch(() => undefined)
+      .then(() => current && setSize(inProject));
+    return () => {
+      current = false;
+    };
+  }, [inProject]);
+  return size === inProject;
 }
 
 /** After an error in one of them. */

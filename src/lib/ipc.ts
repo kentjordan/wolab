@@ -163,6 +163,8 @@ export const ipc = {
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   closeProject: () => invoke<void>("close_project"),
   projectSummary: (path: string) => invoke<ProjectSummary>("project_summary", { path }),
+  /** Make the window as large as a project needs it, or as small as the start screen is. */
+  fitWindow: (project: boolean) => invoke<void>("fit_window", { project }),
   jupyterStart: (onEvent: Channel<JupyterHostEvent>) => invoke<string>("jupyter_start", { onEvent }),
   jupyterSend: (message: string) => invoke<void>("jupyter_send", { message }),
   jupyterStop: () => invoke<void>("jupyter_stop"),

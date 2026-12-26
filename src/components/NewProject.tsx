@@ -1,196 +1,22 @@
-// Welcome screen (no project open) and the "New project" dialog.
+// The "New project" dialog.
 import { useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { APP_NAME } from "../lib/app";
 import { useStore } from "../lib/store";
-import { basename } from "../lib/paths";
-import { ipc, type ProjectTemplate } from "../lib/ipc";
-import { authStore, canSignOut, planLabel } from "../state/auth";
-import { claudeStore, loadClaudeInfo, openSignIn, signOut } from "../state/claude";
-import { projectStore, removeRecent } from "../state/project";
-import { setupStore } from "../state/setup";
-import { openProject, pickAndOpenProject } from "../state/workspace";
-import {
-  TEMPLATES,
-  closeNewProject,
-  createProject,
-  nameProblem,
-  newProjectStore,
-  openCreatedAnyway,
-  openNewProject,
-  rememberedParent,
-  suggestName,
-  templateInfo,
-} from "../state/newProject";
-import { ClaudeMark } from "./claude/ClaudeMark";
+import type { ProjectTemplate } from "../lib/ipc";
+import { closeNewProject, createProject, nameProblem, newProjectStore, openCreatedAnyway, rememberedParent, suggestName, templateInfo } from "../state/newProject";
 import { PythonSelect } from "./common/PythonSelect";
 import { ProjectFiles } from "./ProjectFiles";
-import {
-  BookOpenText,
-  Check,
-  ChevronRight,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  FileCode,
-  Folder,
-  FolderOpen,
-  LoaderCircle,
-  NotebookPen,
-  TriangleExclamationPoint,
-  X,
-} from "./icons";
+import { BookOpen, Check, ChevronRight, CircleX, FileCode, Folder, LoaderCircle, NotebookPen, TriangleExclamationPoint } from "./icons";
 
-const TEMPLATE_ICON: Record<ProjectTemplate, typeof Folder> = {
+export const TEMPLATE_ICON: Record<ProjectTemplate, typeof Folder> = {
   empty: Folder,
   notebook: NotebookPen,
-  jupyter: BookOpenText,
+  jupyter: BookOpen,
   python: FileCode,
 };
 
-export function Welcome() {
-  const recent = useStore(projectStore, (s) => s.recent);
-  const info = useStore(claudeStore, (s) => s.info);
-  const incomplete = useStore(setupStore, (s) => s.incomplete);
-  useEffect(() => {
-    if (!info) void loadClaudeInfo();
-  }, [info]);
-
-  return (
-    <div className="welcome">
-      <div className="welcome-inner">
-        <header className="welcome-hero">
-          <img className="welcome-logo" src="/wolab.svg" alt="" />
-          <h1>{APP_NAME}</h1>
-          <p className="muted">Code, notebooks and a terminal, with Claude Code working alongside you.</p>
-        </header>
-
-        <section className="welcome-section">
-          <div className="welcome-section-title">Start a new project</div>
-          <div className="template-grid">
-            {TEMPLATES.map((t) => {
-              const Icon = TEMPLATE_ICON[t.id];
-              return (
-                <button key={t.id} className={`template-card tpl-${t.id}`} onClick={() => openNewProject(t.id)}>
-                  <span className="template-icon">
-                    <Icon size={18} />
-                  </span>
-                  <span className="template-name">{t.title}</span>
-                  <span className="template-desc">{t.description}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="welcome-section">
-          <div className="welcome-section-title">Open</div>
-          <button className="welcome-open" onClick={() => void pickAndOpenProject()}>
-            <FolderOpen size={16} />
-            <span>Open folder…</span>
-            <kbd>⌘O</kbd>
-          </button>
-          {recent.length > 0 && (
-            <div className="recent-list">
-              {recent.map((r) => (
-                <div key={r} className="recent-item" role="button" tabIndex={0} onClick={() => void openProject(r)} onKeyDown={(e) => e.key === "Enter" && void openProject(r)}>
-                  <Folder size={14} />
-                  <span className="recent-name">{basename(r)}</span>
-                  <span className="recent-path">{r}</span>
-                  <button
-                    className="icon-btn tiny"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeRecent(r);
-                    }}
-                    aria-label="Remove from recent"
-                    title="Remove from recent"
-                  >
-                    <X size={11} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {incomplete ? <SetupIncomplete /> : <ClaudeStatus />}
-      </div>
-    </div>
-  );
-}
-
-function SetupIncomplete() {
-  return (
-    <div className="welcome-sign-in">
-      <CircleDashed size={18} className="muted" />
-      <span>
-        <b>wolab isn't completely set up</b>
-        <span>Claude Code, notebooks or data previews can't be used yet.</span>
-      </span>
-      <button className="btn primary" onClick={() => void ipc.setupOpen()}>
-        Set up…
-      </button>
-    </div>
-  );
-}
-
-/** Whether Claude Code is there and who is signed in to it. */
-function ClaudeStatus() {
-  const info = useStore(claudeStore, (s) => s.info);
-  const signedIn = useStore(authStore, (s) => s.signedIn);
-  const account = useStore(authStore, (s) => s.account);
-  const signingOut = useStore(authStore, (s) => s.signingOut);
-  if (!info) return <div className="env-check">Checking for Claude Code…</div>;
-  if (!info.runtime)
-    return (
-      <div className="env-check">
-        <CircleX size={13} className="err" />
-        <span>
-          Claude Code Python SDK unavailable: install <code>uv</code> or <code>pip install claude-agent-sdk</code>
-        </span>
-      </div>
-    );
-  if (signedIn === false)
-    return (
-      <div className="welcome-sign-in">
-        <ClaudeMark size={20} />
-        <span>
-          <b>Claude Code is not signed in</b>
-          <span>Sign in to work with Claude in your projects.</span>
-        </span>
-        <button className="btn primary" onClick={openSignIn}>
-          Sign in
-        </button>
-      </div>
-    );
-  if (!account)
-    return (
-      <div className="env-check" title={info.runtimePath ?? undefined}>
-        Claude Code runs on {info.runtime === "uv" ? "uv" : "Python"}
-      </div>
-    );
-  return (
-    <div className="env-check" title={account.email ?? undefined}>
-      <CircleCheck size={13} className="ok" />
-      <span>Signed in to Claude Code · {planLabel(account)}</span>
-      {signingOut ? (
-        <span className="env-check-busy">
-          <LoaderCircle size={12} className="spin" /> Signing out…
-        </span>
-      ) : (
-        canSignOut(account) && (
-          <button className="link-btn" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        )
-      )}
-    </div>
-  );
-}
-
 /** Middle-truncated path for narrow fields. */
-function shortPath(p: string, max = 46) {
+export function shortPath(p: string, max = 46) {
   const home = p.match(/^\/Users\/[^/]+/)?.[0];
   const shown = home ? "~" + p.slice(home.length) : p;
   return shown.length <= max ? shown : shown.slice(0, 14) + "…" + shown.slice(-(max - 15));

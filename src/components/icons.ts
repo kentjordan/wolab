@@ -94,5 +94,4 @@ export {
   LayoutDashboard,
   Ungroup,
   Eraser,
-  BookOpenText,
 } from "lucide-react";

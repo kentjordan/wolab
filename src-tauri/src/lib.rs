@@ -18,6 +18,7 @@ mod setup_window;
 mod sidecar;
 mod templates;
 mod watcher;
+mod window;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -294,6 +295,7 @@ pub fn run() {
             attachments::dropped_paths,
             save_as::save_as,
             recent::project_summary,
+            window::fit_window,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

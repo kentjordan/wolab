@@ -12,7 +12,7 @@ use std::time::Duration;
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::sidecar::{self, Sidecar};
 use crate::{AppState, claude, data, env, jupyter, process, python};
@@ -72,11 +72,22 @@ pub fn open(app: &AppHandle, label: &str) {
             .find(|w| w.label == label)
             .ok_or(tauri::Error::WindowNotFound)
             .and_then(|config| WebviewWindowBuilder::from_config(app, config)?.build())
-            .map(|_| ()),
+            .map(show_anyway),
     };
     if let Err(e) = result {
         eprintln!("Cannot open the window {label}: {e}");
     }
+}
+
+/// A window shows itself once its page is there (`fit_window`). It must not stay hidden
+/// if that goes wrong.
+fn show_anyway(window: WebviewWindow) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(5));
+        if window.is_visible().is_ok_and(|visible| !visible) {
+            let _ = window.show();
+        }
+    });
 }
 
 /// What has to be downloaded.

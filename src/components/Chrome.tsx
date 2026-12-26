@@ -1,4 +1,4 @@
-// Window chrome: title bar, activity bar, status bar and welcome screen.
+// Window chrome: title bar, activity bar and status bar.
 import { APP_NAME } from "../lib/app";
 import { useStore } from "../lib/store";
 import { basename } from "../lib/paths";

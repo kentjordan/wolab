@@ -142,8 +142,11 @@ export async function resumeConversation(root: string, id: string) {
   if (last?.kind === "user") await sendMessage(last.text, last.attachments);
 }
 
+const lastProject = () => storage.get<string | null>("an.lastProject", null);
+export const hasLastProject = () => lastProject() !== null;
+
 export async function restoreLastProject() {
-  const last = storage.get<string | null>("an.lastProject", null);
+  const last = lastProject();
   if (last && !projectStore.get().root) await openProject(last, { resume: true });
 }
 

@@ -4653,101 +4653,490 @@ textarea.ask-option::placeholder {
 }
 
 /* ==========================================================================
-   Welcome
+   The small window in which wolab starts (StartWindow.tsx): the start screen
+   and the setup, in the manner of macOS
    ========================================================================== */
-.welcome {
+.start {
+  --window: #1c1c1e;
+  --card: #2a2a2d;
+  --card-more: #333337;
+  --picked: rgba(255, 255, 255, 0.065);
+  --hair: rgba(255, 255, 255, 0.11);
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  background: var(--window);
+  font-size: 13px;
+  animation: start-in 0.2s ease-out;
+}
+
+:root[data-theme="light"] .start {
+  --window: #f5f5f7;
+  --card: #fff;
+  --card-more: #fff;
+  --picked: #f4f4f6;
+  --hair: rgba(0, 0, 0, 0.1);
+}
+
+@keyframes start-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.start :is(h1, h2, h3, p, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+
+.start-main {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
+  padding: 28px 31px 0;
+}
+
+/* In the full screen they stay together. */
+.start-center,
+.start-foot {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.start-center {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  margin: 0 var(--ws-gap) 0 0;
-  border-radius: var(--ws-radius);
-  border: 1px solid var(--border);
-  background: var(--bg-editor);
-  overflow: auto;
+  gap: 20px;
 }
 
-.welcome-inner {
-  width: min(720px, 92%);
+.start-hero {
   display: flex;
-  flex-direction: column;
-  gap: 26px;
-  padding: max(40px, 9vh) 0 40px;
-  margin: auto 0;
-}
-
-.welcome-hero {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 10px;
+  gap: 17px;
 }
 
-.welcome-logo {
-  width: 64px;
-  height: 64px;
+/* The picture has an edge of its own around the icon, which is 72 px wide. */
+.start-hero img {
+  width: 90px;
+  height: 90px;
+  margin: -9px;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
 }
 
-.welcome-hero h1 {
-  margin: 2px 0 0;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+.start-hero h1 {
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.022em;
 }
 
-.welcome-hero p {
-  margin: 0;
-  max-width: 420px;
-  font-size: 13px;
+.start-hero p {
+  max-width: 320px;
+  line-height: 18px;
+  color: var(--text-muted);
   text-wrap: balance;
 }
 
-.welcome-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.start fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
 }
 
-.welcome-section-title {
-  font-size: 11px;
+.start :is(h3, legend) {
+  padding: 0 2px 8px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0 2px;
+  line-height: 16px;
+  color: var(--text-muted);
 }
 
-.template-grid {
+.start-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
 }
 
-.template-card {
+.start-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.12s, transform 0.12s;
+}
+
+.start-card svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.start-card:hover {
+  background: var(--card-more);
+  box-shadow: 0 0 0 0.5px var(--hair), 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.start-card:active {
+  transform: scale(0.985);
+}
+
+/* The Python versions: one of them is picked. */
+.start-cards.versions {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.versions .start-card {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  line-height: 17px;
+}
+
+.versions input {
+  position: absolute;
+  opacity: 0;
+}
+
+.versions .start-card span {
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--text-muted);
+}
+
+.versions .start-card:has(:checked) {
+  box-shadow: 0 0 0 2px var(--accent);
+  font-weight: 600;
+}
+
+fieldset:disabled .start-card {
+  cursor: default;
+}
+
+fieldset:disabled .start-card:not(:has(:checked)) {
+  background: none;
+  box-shadow: inset 0 0 0 0.5px var(--hair);
+  color: var(--text-faint);
+}
+
+.start details {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.start pre {
+  margin: 6px 0 0;
+  max-height: 84px;
+  overflow: auto;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--card);
+  font: 11px/1.5 var(--mono);
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.start-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* The same with and without buttons, so that what is above stays where it is. */
+  height: 44px;
+  padding-bottom: 15px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.start-foot p:first-child {
+  margin-right: auto;
+}
+
+.start-foot b {
+  margin: 0 3px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.start-foot p button {
+  margin-left: 5px;
+  color: var(--accent);
+}
+
+.start-foot p button:hover {
+  text-decoration: underline;
+}
+
+.start-foot progress {
+  flex: 1;
+  height: 6px;
+  margin-right: 6px;
+  appearance: none;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.start-foot progress::-webkit-progress-bar {
+  background: var(--fill-more);
+}
+
+.start-foot progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.start .pill {
+  height: 29px;
+  padding: 0 15px;
+  border-radius: 15px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.start .pill:hover {
+  background: var(--fill-more);
+}
+
+.start .pill.primary {
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.start .pill.primary:hover {
+  background: color-mix(in oklab, var(--accent-strong) 90%, #fff);
+}
+
+/* The panel on the right */
+.start-panel {
+  flex: 0 0 clamp(268px, 28%, 360px);
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 128px;
-  padding: 14px;
+  margin: 7px 7px 7px 0;
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px var(--hair), 0 2px 12px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.start-panel > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding: 0 8px 0 19px;
+}
+
+.start-panel h2 {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.start-round {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px var(--hair), 0 1px 5px rgba(0, 0, 0, 0.09);
+}
+
+.start-round:hover {
+  background: var(--fill);
+}
+
+.start-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: scroll;
+  scroll-padding: 9px;
+  list-style: none;
+}
+
+/* On the right, the scroll bar has a part of the space. It only shows when the mouse is there. */
+.start ul.start-list {
+  padding: 0 3px 9px 9px;
+}
+
+.start-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.start-list::-webkit-scrollbar-thumb {
+  border-width: 0 2px 0 0;
+}
+
+.start-list:not(:hover)::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+.start-list li {
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
+  transition: background 0.15s;
+}
+
+.start-list li.selected {
+  background: var(--picked);
+}
+
+.start-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 10px 0 12px;
+  border-radius: 12px;
   text-align: left;
-  transition: border-color 0.15s, background-color 0.15s, transform 0.15s, box-shadow 0.15s;
+  line-height: 17px;
 }
 
-.template-card:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  transform: translateY(-1px);
+.start-row > svg {
+  grid-row: 1 / 3;
+  align-self: center;
+  color: var(--accent);
 }
 
-.template-card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.start-row > svg.claude-mark {
+  color: var(--claude);
+}
+
+.start-row > :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-row > b {
+  font-weight: 550;
+}
+
+.start-row > span {
+  grid-area: 2 / 2 / 3 / 4;
+  /* Before the details are there. */
+  min-height: 17px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.start-row > time {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.start-list .gone .start-row :is(svg, b) {
+  opacity: 0.45;
+}
+
+/* What a project has, when it is selected */
+.start-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.selected > .start-more {
+  grid-template-rows: 1fr;
+}
+
+.start-more > div {
+  min-height: 0;
+  margin: 0 10px;
+  overflow: hidden;
+}
+
+.start dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 11px 16px;
+  padding: 10px 0 13px;
+  border-top: 1px solid var(--hair);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+
+.start dt {
+  color: var(--text-muted);
+}
+
+.start dd {
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.start-more .pill {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.start .start-empty {
+  margin: auto;
+  padding-bottom: 50px;
+  color: var(--text-faint);
+}
+
+/* A part of the setup: its size, then whether it is there. */
+.start-state {
+  grid-area: 1 / 3 / 3 / 4;
+  align-self: center;
+  display: grid;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.start-state.running {
+  color: var(--accent);
+}
+
+.start-state.done {
+  color: var(--success);
+}
+
+.start-state.failed {
+  color: var(--danger);
+}
+
+.start :is(button:focus-visible, .start-card:has(:focus-visible)) {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.start-row:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start,
+  .start-more {
+    animation: none;
+    transition: none;
+  }
 }
 
 .template-icon {
@@ -4779,90 +5168,6 @@ textarea.ask-option::placeholder {
 .template-icon.tpl-python {
   background: color-mix(in srgb, #4b8bbe 16%, transparent);
   color: #4b8bbe;
-}
-
-.template-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.template-desc {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.welcome-open {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 12px 0 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text);
-  font-weight: 500;
-}
-
-.welcome-open span {
-  flex: 1;
-  text-align: left;
-}
-
-.welcome-open:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
-}
-
-.recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: 2px;
-}
-
-.recent-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 32px;
-  padding: 0 6px 0 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  color: var(--text-muted);
-}
-
-.recent-item:hover,
-.recent-item:focus-visible {
-  background: var(--bg-hover);
-  color: var(--text);
-  outline: none;
-}
-
-.recent-item .icon-btn {
-  opacity: 0;
-}
-
-.recent-item:hover .icon-btn {
-  opacity: 1;
-}
-
-.recent-name {
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.recent-path {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--text-faint);
 }
 
 /* New project dialog: its files on the left, the form on the right */
@@ -5115,30 +5420,6 @@ textarea.ask-option::placeholder {
   white-space: pre-wrap;
   word-break: break-all;
   user-select: text;
-}
-
-.env-check {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.env-check .link-btn {
-  margin-left: 4px;
-}
-
-.env-check-busy {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: 4px;
-}
-
-.env-check code {
-  font-size: 11px;
 }
 
 /* ==========================================================================
@@ -6761,7 +7042,6 @@ iframe.viz-frame:not(.fill) {
   background: transparent;
 }
 
-
 .diff-line {
   display: flex;
   min-width: max-content;
@@ -7081,28 +7361,6 @@ iframe.viz-frame:not(.fill) {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
-}
-
-.welcome-sign-in {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
-}
-
-.welcome-sign-in > span {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.welcome-sign-in span span {
-  font-size: 11.5px;
-  color: var(--text-muted);
 }
 
 .cc-composer-wrap {
@@ -7763,6 +8021,33 @@ button.cc-chip-label:hover {
 .setup-foot progress::-webkit-progress-value {
   background: var(--accent);
   border-radius: 3px;
+}
+
+.welcome-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.welcome-logo {
+  width: 64px;
+  height: 64px;
+}
+
+.welcome-hero h1 {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.welcome-hero p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  text-wrap: balance;
 }
 
 /* ==========================================================================
