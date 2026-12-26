@@ -5918,13 +5918,17 @@ iframe.viz-frame:not(.fill) {
 }
 
 .chat-terminal .msg.assistant .markdown {
+  position: relative;
+  padding-left: 2ch;
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.55;
 }
 
 .chat-terminal .msg.assistant .markdown::before {
-  content: "⏺ ";
+  content: "⏺";
+  position: absolute;
+  left: 0;
   color: var(--text);
 }
 
