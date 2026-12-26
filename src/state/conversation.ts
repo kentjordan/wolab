@@ -205,6 +205,9 @@ function requestProblem(status: unknown): string {
   return `Claude's servers report error ${status}.`;
 }
 
+/** Until Claude says or does something after an answer. */
+export const WITH_ANSWER = "Working with your answer";
+
 /** What the user is asked for, as the current activity. */
 function waitingFor(toolName: string, input?: ToolInput): string {
   if (toolName === "AskUserQuestion") return "Waiting for your answer";
@@ -337,6 +340,8 @@ export class Conversation {
   private lastEventAt = Date.now();
   /** Bumped when a turn begins or ends, so late results of an older one are ignored. */
   private turn = 0;
+  /** The turn in which the user answered a question, until Claude says or does something. */
+  private answered: number | null = null;
   /** The messages on their way to Claude Code, which gets them in the order they were sent. */
   private outbox: Promise<unknown> = Promise.resolve();
   /** The bridge already explained why it is about to exit. */
@@ -456,6 +461,10 @@ export class Conversation {
 
   private setActivity(activity: string | null) {
     if (this.state.activity !== activity) this.patch({ activity });
+  }
+
+  private get thinking() {
+    return this.answered === this.turn ? WITH_ANSWER : "Thinking…";
   }
 
   // -------------------------------------------------------------------------
@@ -761,8 +770,9 @@ export class Conversation {
       status: ANSWERED[decision],
       input: decision === "deny" ? it.input : (opts.updatedInput ?? it.input), // keeps the answers to questions
     }));
+    this.answered = decision !== "deny" && item.toolName === "AskUserQuestion" ? this.turn : null;
     const runs = decision !== "deny" && !INTERACTIVE_TOOLS.has(item.toolName);
-    this.requestSettled(runs ? describeTool(item.toolName, item.input, this.root) : "Thinking…");
+    this.requestSettled(runs ? describeTool(item.toolName, item.input, this.root) : this.thinking);
   }
 
   private requestSettled(activity: string) {
@@ -991,18 +1001,19 @@ export class Conversation {
       case "message_start":
         this.currentMessageId = event.message?.id ?? null;
         if (!parent) this.continueTurn();
-        this.setActivity("Thinking…");
+        this.setActivity(this.thinking);
         break;
       case "content_block_start": {
         if (!this.currentMessageId) break;
         const block = event.content_block ?? {};
         const key = `${this.currentMessageId}:${event.index}`;
+        if (block.type !== "thinking") this.answered = null;
         if (block.type === "text") {
           this.upsert({ kind: "text", id: key, text: block.text ?? "", streaming: true, parent });
           this.setActivity("Writing…");
         } else if (block.type === "thinking") {
           this.upsert({ kind: "thinking", id: key, text: block.thinking ?? "", streaming: true, parent });
-          this.setActivity("Thinking…");
+          this.setActivity(this.thinking);
         } else if (block.type === "tool_use" && block.id) {
           this.upsert({ kind: "tool", id: block.id, name: block.name, input: {}, partialJson: "", status: "streaming", parent, startedAt: Date.now() });
           this.setActivity(`Preparing ${toolVerb(block.name)}…`);
@@ -1039,6 +1050,7 @@ export class Conversation {
     for (const block of message.content) {
       const index = this.blockCursor.get(msgId) ?? 0;
       this.blockCursor.set(msgId, index + 1);
+      if (block.type !== "thinking") this.answered = null;
       const key = `${msgId}:${index}`;
       if (block.type === "text") {
         if (block.text) this.upsert({ kind: "text", id: key, text: block.text, streaming: false, parent });
@@ -1104,7 +1116,7 @@ export class Conversation {
           marimoOnDiskChange([path]);
         }
         if (tool.name === "Bash" && changesPackages(String(tool.input.command)) && projectStore.get().root === this.root) void refreshEnv();
-        this.setActivity("Thinking…");
+        this.setActivity(this.thinking);
       } else if (block.type === "text" && typeof block.text === "string" && /^\[Request interrupted by user/.test(block.text)) {
         this.notice("info", "Interrupted.");
       }
@@ -1124,7 +1136,7 @@ export class Conversation {
         if (msg.permissionMode) this.patch({ permissionMode: msg.permissionMode as PermissionMode });
         if (msg.status === "requesting") {
           this.continueTurn();
-          this.setActivity("Thinking…");
+          this.setActivity(this.thinking);
         } else if (msg.status === "compacting") this.setActivity("Compacting conversation…");
         break;
       case "api_retry": {
