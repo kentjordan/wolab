@@ -6,6 +6,7 @@
     "setup"
   ],
   "permissions": [
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-theme"
   ]
 }

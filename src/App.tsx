@@ -23,16 +23,17 @@ import { Workbench } from "./components/Layout";
 import { VizDock, VizWindows } from "./components/viz/VizWindows";
 import { Guard } from "./components/common/Guard";
 import { ContextMenu, Dialog, Toasts } from "./components/common/Overlays";
+import { useTheme } from "./components/common/useTheme";
 import { QuickOpen, openQuickOpen } from "./components/QuickOpen";
 
 export default function App() {
   const root = useStore(projectStore, (s) => s.root);
-  const theme = useStore(uiStore, (s) => s.theme);
   const chatStyle = useStore(uiStore, (s) => s.chatStyle);
+  useTheme();
 
   useEffect(() => {
-    Object.assign(document.documentElement.dataset, { theme, chatStyle });
-  }, [theme, chatStyle]);
+    document.documentElement.dataset.chatStyle = chatStyle;
+  }, [chatStyle]);
 
   useEffect(() => {
     void restoreLastProject();
