@@ -23,6 +23,7 @@ import {
   templateInfo,
 } from "../state/newProject";
 import { ClaudeMark } from "./claude/ClaudeMark";
+import { PythonSelect } from "./common/PythonSelect";
 import { ProjectFiles } from "./ProjectFiles";
 import {
   BookOpenText,
@@ -207,6 +208,7 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
 
   const [parent, setParent] = useState<string | null>(rememberedParent());
   const [name, setName] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [selectName, setSelectName] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -253,6 +255,8 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
   const canCreate = !!parent && !nameProblem(name) && !busy;
   const needsEnv = template !== "empty";
   const envTool = tools ? (tools.uv ? "uv" : tools.python ? "python -m venv" : null) : undefined;
+  // Without uv it is whatever Python is installed.
+  const python = needsEnv && tools?.uv ? (picked ?? tools.pythonVersion) : null;
 
   const chooseParent = async () => {
     const picked = await openDialog({ directory: true, multiple: false, title: "Choose where to create the project", defaultPath: parent ?? undefined });
@@ -260,7 +264,7 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
   };
 
   const submit = () => {
-    if (canCreate && parent) void createProject(parent, name);
+    if (canCreate && parent) void createProject(parent, name, python);
   };
 
   return (
@@ -318,6 +322,12 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
                   </button>
                 </div>
               </div>
+              {python && (
+                <label className="np-field">
+                  <span className="np-label">Python</span>
+                  <PythonSelect value={python} onChange={setPicked} />
+                </label>
+              )}
               {needsEnv && envTool === null && (
                 <div className="np-warn">
                   <TriangleExclamationPoint size={13} /> Neither uv nor Python 3 was found. The folder will be created, but not its environment.

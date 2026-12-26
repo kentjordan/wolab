@@ -133,6 +133,8 @@ export interface CreatedProject {
 export interface TemplateTools {
   uv: string | null;
   python: string | null;
+  /** The Python version for new projects. */
+  pythonVersion: string;
   defaultParent: string | null;
 }
 
@@ -151,8 +153,8 @@ export const ipc = {
   /** What a new project will contain. Folders end with a slash. */
   projectTemplateFiles: (template: ProjectTemplate) => invoke<string[]>("project_template_files", { template }),
   suggestProjectName: (parent: string, base: string) => invoke<string>("suggest_project_name", { parent, base }),
-  createProject: (parent: string, name: string, template: ProjectTemplate, onEvent: Channel<SetupEvent>) =>
-    invoke<CreatedProject>("create_project", { parent, name, template, onEvent }),
+  createProject: (parent: string, name: string, template: ProjectTemplate, python: string | null, onEvent: Channel<SetupEvent>) =>
+    invoke<CreatedProject>("create_project", { parent, name, template, python, onEvent }),
   /** Which of the parts are missing that wolab downloads in the setup window. */
   setupStatus: () => invoke<SetupStatus>("setup_status"),
   setupInstall: (python: string, onEvent: Channel<InstallEvent>) => invoke<void>("setup_install", { python, onEvent }),

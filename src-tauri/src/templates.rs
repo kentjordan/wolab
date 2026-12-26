@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 
-use crate::env;
 use crate::setup::{SetupEvent, run_step};
+use crate::{env, python, sidecar};
 
 /// marimo version written into new notebooks (marimo updates it on save).
 const MARIMO_VERSION: &str = "0.26.1";
@@ -38,6 +38,8 @@ pub struct Created {
 pub struct TemplateTools {
     uv: Option<String>,
     python: Option<String>,
+    /// The Python version that a new project gets unless another one is picked.
+    python_version: String,
     default_parent: Option<String>,
 }
 
@@ -52,6 +54,7 @@ pub fn project_template_tools() -> TemplateTools {
     TemplateTools {
         uv: env::which("uv").map(|p| p.to_string_lossy().into_owned()),
         python: python3().map(|p| p.to_string_lossy().into_owned()),
+        python_version: python::default_version(),
         default_parent: default_parent.map(|p| p.to_string_lossy().into_owned()),
     }
 }
@@ -60,7 +63,7 @@ pub fn project_template_tools() -> TemplateTools {
 #[tauri::command]
 pub fn project_template_files(template: Template) -> Vec<&'static str> {
     let uv = env::which("uv").is_some();
-    let mut files: Vec<_> = files_for(template, "")
+    let mut files: Vec<_> = files_for(template, "", uv.then_some(sidecar::PYTHON))
         .into_iter()
         .chain(agent_files(template, "", uv))
         .map(|(file, _)| file)
@@ -97,11 +100,17 @@ pub async fn create_project(
     parent: String,
     name: String,
     template: Template,
+    python: Option<String>,
     on_event: Channel<SetupEvent>,
 ) -> Result<Created, String> {
-    tauri::async_runtime::spawn_blocking(move || create(&parent, &name, template, &on_event))
-        .await
-        .map_err(|e| e.to_string())?
+    if let Some(bad) = python.as_deref().filter(|v| !python::is_version(v)) {
+        return Err(format!("Not a Python version: {bad}"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        create(&parent, &name, template, python.as_deref(), &on_event)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn python3() -> Option<PathBuf> {
@@ -140,15 +149,17 @@ fn package_name(name: &str) -> String {
     }
 }
 
-fn files_for(template: Template, name: &str) -> Vec<(&'static str, String)> {
+/// `python`: the version that uv has to use, if uv sets up the environment.
+fn files_for(template: Template, name: &str, python: Option<&str>) -> Vec<(&'static str, String)> {
     let pyproject = |deps: &str| {
         format!(
-            "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"\"\nrequires-python = \">=3.10\"\ndependencies = [{deps}]\n",
-            package_name(name)
+            "[project]\nname = \"{}\"\nversion = \"0.1.0\"\ndescription = \"\"\nrequires-python = \">={}\"\ndependencies = [{deps}]\n",
+            package_name(name),
+            python.unwrap_or("3.10")
         )
     };
-    match template {
-        Template::Empty => vec![],
+    let mut files = match template {
+        Template::Empty => return vec![],
         Template::Python => vec![
             (
                 "main.py",
@@ -197,7 +208,11 @@ if __name__ == "__main__":
             ),
             ("pyproject.toml", pyproject("\"marimo\"")),
         ],
+    };
+    if let Some(version) = python {
+        files.push((".python-version", format!("{version}\n")));
     }
+    files
 }
 
 /// What AI agents have to know about the project, and how Claude Code does
@@ -353,6 +368,7 @@ fn create(
     parent: &str,
     name: &str,
     template: Template,
+    python: Option<&str>,
     events: &Channel<SetupEvent>,
 ) -> Result<Created, String> {
     let name = validate_name(name)?;
@@ -376,7 +392,7 @@ fn create(
         label: "Create project folder".into(),
     });
     std::fs::create_dir(&root).map_err(|e| format!("Cannot create {}: {e}", root.display()))?;
-    let mut files = files_for(template, name);
+    let mut files = files_for(template, name, python);
     files.extend(agent_files(template, name, env::which("uv").is_some()));
     for (file, content) in files {
         let path = root.join(file);

@@ -99,8 +99,19 @@ fn create_venv(root: &Path, uv: Option<&Path>, send: &dyn Fn(SetupEvent)) -> Res
     match uv {
         // A project managed by uv: the environment its lock file describes.
         Some(uv) if root.join("uv.lock").exists() => step(uv, &["sync"]),
-        // Also repairs a .venv whose Python was removed, without deleting anything in it.
-        Some(uv) => step(uv, &["venv", "--allow-existing", ".venv"]),
+        Some(uv) => {
+            // Also repairs a .venv whose Python was removed, without deleting anything in it.
+            let mut args = vec!["venv", "--allow-existing", ".venv"];
+            let version = python::default_version();
+            // What the project itself says about its Python goes first.
+            let says = |dir: &Path| {
+                dir.join(".python-version").exists() || dir.join("pyproject.toml").exists()
+            };
+            if !root.ancestors().any(says) {
+                args.extend(["--python", &version]);
+            }
+            step(uv, &args)
+        }
         None => {
             let python = env::which("python3")
                 .or_else(|| env::which("python"))

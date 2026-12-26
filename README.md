@@ -10,10 +10,8 @@ Claude Code agent, all operating on the real project files.
   [uv](https://docs.astral.sh/uv/) is in the app, and a setup window comes before the first
   start. It downloads Claude Code, Jupyter, the packages for data previews and the Python
   version you pick, about 300 MB. Later it is in the menu, under *wolab → Setup…*
-- For marimo notebooks: [marimo](https://marimo.io) in the project's `.venv`, on
-  `PATH`, or fetched with `uvx`
-- For Jupyter notebooks: `ipykernel` in the project's `.venv` (wolab offers to
-  install it).
+- New projects get a `.venv` with marimo or `ipykernel` and a Python version of your choice.
+  For other projects, wolab offers to create one, or uses the marimo on `PATH` or `uvx marimo`.
 - An Anthropic account for Claude Code. Sign in from the Claude panel; a sign-in
   made with `claude` in a terminal counts too, and signing out signs out both.
   wolab only runs Claude Code's own `claude auth` commands and never sees the
@@ -155,7 +153,8 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   same Python, whichever version is picked for the projects.
 - **New projects.** Every template comes with instructions for AI agents: `AGENTS.md` for all
   of them, and for Claude Code a `CLAUDE.md` that imports it, with skills, rules and a review
-  agent in `.claude/`. `templates.rs` fills in the commands for uv or pip.
+  agent in `.claude/`. `templates.rs` fills in the commands for uv or pip. The Python version
+  is in `.python-version`, where uv looks for it.
 - **Processes.** Children run in their own process groups and are stopped on exit (including
   SIGTERM/SIGINT) and when the UI reloads. marimo servers are recorded in a registry, so a
   later launch ends any left behind by a killed instance. Variables identifying a parent

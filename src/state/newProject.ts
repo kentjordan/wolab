@@ -75,12 +75,10 @@ export function templateInfo(id: ProjectTemplate): TemplateInfo {
 export function openNewProject(template: ProjectTemplate) {
   newProjectStore.set({ ...initial, template, tools: newProjectStore.get().tools });
   void ipc.projectTemplateFiles(template).then((files) => newProjectStore.get().template === template && newProjectStore.set({ files }));
-  if (!newProjectStore.get().tools) {
-    void ipc
-      .projectTemplateTools()
-      .then((tools) => newProjectStore.set({ tools }))
-      .catch(() => undefined);
-  }
+  void ipc
+    .projectTemplateTools()
+    .then((tools) => newProjectStore.set({ tools }))
+    .catch(() => undefined);
 }
 
 export function closeNewProject() {
@@ -105,7 +103,8 @@ export function nameProblem(name: string): string | null {
   return null;
 }
 
-export async function createProject(parent: string, name: string) {
+/** `python`: the version for its environment, if uv sets that up. */
+export async function createProject(parent: string, name: string, python: string | null) {
   const { template } = newProjectStore.get();
   if (!template) return;
   newProjectStore.set({ phase: "creating", steps: [], log: [], error: null, created: null });
@@ -124,7 +123,7 @@ export async function createProject(parent: string, name: string) {
   };
 
   try {
-    const created = await ipc.createProject(parent, name.trim(), template, channel);
+    const created = await ipc.createProject(parent, name.trim(), template, python, channel);
     storage.set(PARENT_KEY, parent);
     if (created.setupError) {
       newProjectStore.set((s) => ({
