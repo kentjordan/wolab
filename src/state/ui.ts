@@ -44,6 +44,8 @@ export interface Toast {
 export interface ToastAction {
   label: string;
   run: () => void;
+  /** It leads to a session of Claude. The dashboard shows them all: the notice goes when that opens. */
+  session?: boolean;
 }
 
 export interface DialogButton {
@@ -301,7 +303,8 @@ export function closeDiff() {
 }
 
 export function setDashboard(dashboard: boolean) {
-  if (uiStore.get().dashboard !== dashboard) uiStore.set({ dashboard });
+  const { dashboard: before, toasts } = uiStore.get();
+  if (before !== dashboard) uiStore.set({ dashboard, toasts: dashboard ? toasts.filter((t) => !t.action?.session) : toasts });
 }
 
 export function setConnectJupyter(connectJupyter: boolean) {

@@ -122,6 +122,7 @@ const host: ConversationHost = {
       const question = request.toolName === "AskUserQuestion";
       notify("warning", question ? "Claude has a question" : "Claude needs your approval", describe(conv), 15_000, {
         label: "Review",
+        session: true,
         run: () => setDashboard(true),
       });
     }
@@ -165,7 +166,7 @@ export const conversationOpener: { open: (root: string, id: string) => Promise<b
 /** Tell the user how a background conversation ended (not when they stopped it). */
 function announce(conv: Conversation) {
   if (uiStore.get().dashboard) return;
-  const open = { label: "Open", run: () => void conversationOpener.open(conv.root, conv.id) };
+  const open = { label: "Open", session: true, run: () => void conversationOpener.open(conv.root, conv.id) };
   if (conv.status === "done") notify("success", "Claude finished", describe(conv), 10_000, open);
   else if (conv.status === "error") notify("error", "Claude stopped with an error", describe(conv), 15_000, open);
 }
@@ -568,6 +569,7 @@ export async function newChat() {
     const waiting = previous.state.awaitingPermission;
     notify("info", waiting ? "Waiting for you in the background" : "Still running in the background", previous.title, 6000, {
       label: "Dashboard",
+      session: true,
       run: () => setDashboard(true),
     });
   }
