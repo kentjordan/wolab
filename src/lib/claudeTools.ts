@@ -145,6 +145,14 @@ function ruleText({ toolName = "", ruleContent = "" }: { toolName?: string; rule
   return `${toolVerb(toolName).toLowerCase()} ${ruleContent}`;
 }
 
+/** The folders Claude may read from until the session ends, if that is what Claude Code suggests.
+ *  It names those in /tmp twice, also by their real place. */
+export function foldersToRead(suggestions: unknown[]): string[] | null {
+  const rules = (suggestions as (PermissionSuggestion | null)[]).flatMap((s) => (s?.type === "addRules" && s.destination === "session" && s.rules) || [null]);
+  const folders = rules.map((r) => (r?.toolName === "Read" ? /^\/(\/.*)\/\*\*$/.exec(r.ruleContent ?? "")?.[1].replace(/^\/private(?=\/(tmp|var|etc)\/)/, "") : undefined));
+  return folders.every((f) => f !== undefined) ? [...new Set(folders)] : null;
+}
+
 /** What allowing a request for good means. Claude Code's suggestions for that all apply together. */
 export function alwaysLabel(suggestions: unknown[]): string | null {
   const list = suggestions.filter((s): s is PermissionSuggestion => !!s && typeof s === "object");

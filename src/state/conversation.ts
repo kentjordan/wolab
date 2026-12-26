@@ -217,6 +217,9 @@ export function awaitedInput(s: Pick<ConversationState, "awaitingPermission" | "
 export const isOpenQuestion = (it: ChatItem): boolean =>
   it.kind === "permission" && it.status === "pending" && it.toolName === "AskUserQuestion" && questionsFrom(it.input).length > 0;
 
+/** Files that Claude waits to read. */
+export const isOpenRead = (it: ChatItem): boolean => it.kind === "permission" && it.status === "pending" && it.toolName === "Read";
+
 /** How a conversation's last turn stands. `live` is the state of its session, if it has one. */
 export function conversationStatus(list: ChatItem[], live?: { phase: Phase; awaiting: boolean }): ConversationStatus {
   if (live?.awaiting) return "needs-input";

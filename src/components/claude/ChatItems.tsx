@@ -1,5 +1,6 @@
 import { memo, useContext, useState } from "react";
 import { EDIT_TOOLS, readableResult, toolTarget, toolVerb } from "../../lib/claudeTools";
+import { basename, dirname, extname } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore } from "../../state/auth";
 import { claudeStore, isOpenQuestion, openSignIn, sendAgain, sendMessage, type ChatItem } from "../../state/claude";
@@ -12,9 +13,10 @@ import {
   ChevronRight,
   CircleCheck,
   CircleX,
-  FileCode,
   FileDiff,
+  FileText,
   Globe,
+  Image,
   ListTodo,
   LoaderCircle,
   Maximize2,
@@ -36,12 +38,12 @@ import { diffStat, formatDuration, ToolInputView, TodoFromInput, useNow, CodeBox
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 type PermissionItem = Extract<ChatItem, { kind: "permission" }>;
 
-function ToolIcon({ name }: { name: string }) {
+function ToolIcon({ name, path }: { name: string; path: string }) {
   switch (name) {
     case "Bash":
       return <SquareTerminal size={13} />;
     case "Read":
-      return <FileCode size={13} />;
+      return PICTURES.has(extname(path)) ? <Image size={15} /> : <FileText size={15} />;
     case "Write":
     case "Edit":
     case "MultiEdit":
@@ -63,6 +65,7 @@ function ToolIcon({ name }: { name: string }) {
   }
 }
 
+const PICTURES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "ico", "heic", "avif"]);
 const FILE_INPUT_TOOLS = new Set(["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"]);
 
 export const ChatItemView = memo(function ChatItemView({
@@ -203,6 +206,8 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
   const target = toolTarget(item.name, item.input, rel);
   const stat = diffStat(item.name, item.input);
   const filePath = FILE_INPUT_TOOLS.has(item.name) ? String(item.input.file_path ?? item.input.notebook_path ?? "") : "";
+  const isRead = item.name === "Read" && !!filePath;
+  const folder = dirname(target);
   const elapsed = (item.endedAt ?? now) - item.startedAt;
   // Claude Code reports what the user declined as an error, but nothing failed.
   const declined = permission === "denied";
@@ -226,10 +231,10 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
   }
 
   return (
-    <div className={`tool-card ${declined ? "declined" : item.status}`}>
+    <div className={`tool-card ${declined ? "declined" : item.status}${isRead ? " read" : ""}`}>
       <div className="tool-head" onClick={() => setOpen(!showOpen)}>
         <span className="tool-icon">
-          <ToolIcon name={item.name} />
+          <ToolIcon name={item.name} path={filePath} />
         </span>
         <span className="tool-verb">{toolVerb(item.name, item.input)}</span>
         {filePath ? (
@@ -241,7 +246,8 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
             }}
             title={filePath}
           >
-            {target}
+            {isRead ? <b>{basename(filePath)}</b> : target}
+            {isRead && !target.startsWith("/") && folder !== "/" && ` ${folder}`}
           </button>
         ) : item.name === "ExitPlanMode" && target ? (
           <button
@@ -275,7 +281,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
         )}
         {permission && !waiting && (
           <span className={`perm-badge ${permission}`} title="Your answer to the permission prompt">
-            {permission === "always" ? "always allowed" : permission === "allowed" ? "approved" : declined && item.name === "ExitPlanMode" ? "sent back" : permission}
+            {permission === "always" ? (isRead ? "allowed this session" : "always allowed") : permission === "allowed" ? "approved" : declined && item.name === "ExitPlanMode" ? "sent back" : permission}
           </span>
         )}
         <span className="tool-status">

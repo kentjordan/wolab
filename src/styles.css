@@ -2986,7 +2986,51 @@ button.diffstat:hover:not(:disabled) {
   color: var(--text-muted);
 }
 
-/* The shades of Claude's questions */
+/* What Claude reads: a plain line. */
+.tool-card.read {
+  border: none;
+  background: none;
+}
+
+.tool-card.read + .tool-card.read {
+  margin-top: -8px;
+}
+
+.tool-card.read .tool-head {
+  gap: 9px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.tool-card.read .tool-icon {
+  color: var(--ask-accent);
+}
+
+.tool-card.read .tool-verb {
+  font-weight: 400;
+}
+
+.tool-card.read .tool-target {
+  margin-left: -5px;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text-faint);
+}
+
+.tool-card.read .tool-target b {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.tool-card.read .chev {
+  opacity: 0;
+}
+
+.tool-card.read .tool-head:hover .chev {
+  opacity: 1;
+}
+
+/* The shades of what Claude asks */
 :root {
   --ask-hue: 46;
   --ask-chroma: 0.75;
@@ -3012,6 +3056,104 @@ button.diffstat:hover:not(:disabled) {
   --ask-text: oklch(0.377 calc(0.049 * var(--ask-chroma)) var(--ask-hue));
   --ask-faint: oklch(0.524 calc(0.047 * var(--ask-chroma)) var(--ask-hue));
   --ask-on-ink: #ffffff;
+}
+
+/* Claude asks to read files */
+.read-request {
+  container-type: inline-size;
+  padding: 16px 8px 8px;
+  border-radius: calc(21px * var(--ask-round, 1));
+  border: 1px solid color-mix(in oklab, var(--ask-faint) 35%, var(--bg-elevated));
+  background: var(--bg-elevated);
+  color: var(--ask-ink);
+}
+
+.read-request.docked {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 4px 12px 14px;
+  box-shadow: var(--shadow);
+  animation: ask-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="light"] .read-request.docked {
+  box-shadow: 0 10px 26px -2px color-mix(in srgb, var(--ask-fill) 20%, transparent);
+}
+
+.read-request h3 {
+  margin: 0 11px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 23px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.read-request p {
+  margin: 3px 11px 12px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ask-text);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.read-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.read-choice {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-content: start;
+  column-gap: 10px;
+  padding: 11px 13px;
+  border-radius: calc(16px * var(--ask-round, 1));
+  text-align: left;
+  line-height: 18px;
+}
+
+.read-choice svg {
+  margin-top: 1px;
+}
+
+.read-choice b {
+  font-size: 13.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.read-choice span {
+  grid-column: 2;
+  font-size: 12.5px;
+  text-wrap: balance;
+  color: var(--ask-text);
+}
+
+/* A sentence goes to the next line as a whole. */
+.read-choice span span {
+  display: inline-block;
+}
+
+.read-choice:hover {
+  background: var(--bg-hover);
+}
+
+/* What the return key does: the first one, until the arrow keys go on. */
+.read-choice:focus,
+.read-choices:not(:focus-within) .read-choice:first-child {
+  outline: none;
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+}
+
+.read-choice:focus span,
+.read-choices:not(:focus-within) .read-choice:first-child span {
+  color: color-mix(in oklab, var(--ask-on-fill) 84%, var(--ask-fill));
 }
 
 /* Permission prompts */
@@ -3444,10 +3586,19 @@ textarea.ask-option::placeholder {
   .ask-actions .ask-next {
     flex: 0 1 calc(50% - 12px);
   }
+
+  .read-choices {
+    flex-direction: row;
+  }
+
+  .read-choice {
+    flex: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ask.sheet,
+  .read-request.docked,
   .ask-body {
     animation: none;
   }

@@ -8,6 +8,7 @@ import {
   entryStatus,
   historyStore,
   interrupt,
+  isOpenRead,
   listAllEntries,
   newChat,
   setHistoryArchived,
@@ -21,6 +22,7 @@ import { Archive, CircleExclamationPoint, CircleStop, CircleX, LoaderCircle, Pla
 import { ChatItemView } from "./ChatItems";
 import { ClaudeMark } from "./ClaudeMark";
 import { focusComposer } from "./focus";
+import { ReadRequest } from "./ReadRequest";
 import { shortDate } from "./dates";
 import { ConversationScope } from "./scope";
 import { formatElapsed, useNow } from "./ToolViews";
@@ -179,15 +181,15 @@ function RunningCard({ conversation: c, now }: { conversation: ConversationSumma
 }
 
 function WaitingCard({ conversation: c, now }: { conversation: ConversationSummary; now: number }) {
+  const reads = c.requests.filter(isOpenRead);
   return (
     <article className="dash-card">
       <CardHead title={c.title} root={c.root} active={c.active} time={`Waiting ${formatElapsed(now - c.awaitingSince)}`} onOpen={() => void openConversationIn(c.root, c.id)} />
       <Progress todos={c.todos} />
       {/* The same cards as in the panel: the full command, diff or question. */}
       <ConversationScope.Provider value={{ id: c.id, root: c.root }}>
-        {c.requests.map((r) => (
-          <ChatItemView key={r.id} item={r} />
-        ))}
+        {reads.length > 0 && <ReadRequest requests={reads} named />}
+        {c.requests.map((r) => !isOpenRead(r) && <ChatItemView key={r.id} item={r} />)}
       </ConversationScope.Provider>
     </article>
   );

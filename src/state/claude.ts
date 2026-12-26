@@ -49,7 +49,7 @@ import { flushAllNotebooks, peekNotebookSession } from "./notebook";
 import { projectStore } from "./project";
 import { confirmDialog, notify, setDashboard, setPanel, uiStore } from "./ui";
 
-export { awaitedInput, conversationStatus, isOpenQuestion, type ChatItem, type ConversationStatus, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
+export { awaitedInput, conversationStatus, isOpenQuestion, isOpenRead, type ChatItem, type ConversationStatus, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
 export { historyStore, listAllEntries, type ConversationEntry } from "./conversationHistory";
 
 interface ClaudeState extends ConversationState {

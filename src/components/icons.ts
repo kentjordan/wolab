@@ -38,6 +38,7 @@ export {
   FolderPlus,
   Globe,
   GripVertical,
+  Image,
   Info,
   ListTodo,
   LoaderCircle,
