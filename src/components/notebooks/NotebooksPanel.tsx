@@ -249,7 +249,7 @@ function showLog(title: string, lines: string[]) {
 // ---------------------------------------------------------------------------
 
 function JupyterSection() {
-  const { status, info, error, setup, external, running } = useStore(jupyterServerStore, (s) => s);
+  const { status, info, error, external, running } = useStore(jupyterServerStore, (s) => s);
   const env = useStore(projectStore, (s) => s.env);
   const files = useStore(notebooksStore, (s) => s.files);
   const notebooks = useMemo(() => files?.filter((f) => f.kind === "jupyter") ?? null, [files]);
@@ -276,7 +276,6 @@ function JupyterSection() {
       ) : (
         external && status !== "error" && <div className="nbp-hint">Uses the server at {shortAddress(external.url)}.</div>
       )}
-      {status === "starting" && setup && <div className="nbp-hint">Setting up Jupyter for the first time. {setup}</div>}
       {status === "error" && error && <ErrorText>{error}</ErrorText>}
       <ServerActions
         status={status}

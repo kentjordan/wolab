@@ -13,7 +13,6 @@ export function ConnectServerDialog() {
 }
 
 function ConnectServer() {
-  const setup = useStore(jupyterServerStore, (s) => s.setup);
   const current = useStore(jupyterServerStore, (s) => s.info?.url);
   const [address, setAddress] = useState(() => jupyterServerStore.get().external?.url ?? "");
   const [servers, setServers] = useState<FoundServer[] | null>(null);
@@ -24,7 +23,10 @@ function ConnectServer() {
 
   const search = () => {
     setServers(null);
-    discoverJupyterServers().then(setServers, () => setServers([]));
+    discoverJupyterServers().then(setServers, (err) => {
+      setServers([]);
+      setError(errorMessage(err));
+    });
   };
   useEffect(() => {
     inputRef.current?.focus();
@@ -101,7 +103,7 @@ function ConnectServer() {
             </button>
           ))}
           {servers?.length === 0 && <div className="nbp-hint">No other Jupyter server is running.</div>}
-          {!servers && <div className="nbp-hint">{setup ? `Setting up Jupyter for the first time. ${setup}` : "Searching…"}</div>}
+          {!servers && <div className="nbp-hint">Searching…</div>}
         </div>
       </div>
     </div>

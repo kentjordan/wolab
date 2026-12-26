@@ -6,9 +6,8 @@
 """wolab <-> Claude Code bridge, built on the Claude Code Python SDK
 (``claude-agent-sdk``).
 
-The IDE runs this script in the project directory (``uv run --script`` installs
-the SDK on first use). It owns one ``ClaudeSDKClient`` session and speaks JSON
-lines:
+The IDE runs this script in the project directory with ``uv run --script``. It
+owns one ``ClaudeSDKClient`` session and speaks JSON lines:
 
 stdin (IDE -> bridge)
     {"type": "user", "id": "<uuid>", "context": "...", "text": "...", "pictures": [{"path": "...", "source": "..."}, ...]}

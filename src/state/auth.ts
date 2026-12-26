@@ -38,8 +38,6 @@ interface AuthState {
   attempt: SignInAttempt | null;
   /** Why the last sign-in failed. */
   error: string | null;
-  /** Progress of the first start, which installs the SDK. */
-  setup: string | null;
   /** The sign-in screen is open as a dialog. */
   dialog: boolean;
   /** Counts sign-ins and sign-outs made here. Sessions only read the credentials when they start. */
@@ -51,7 +49,6 @@ export const authStore = createStore<AuthState>({
   account: null,
   attempt: null,
   error: null,
-  setup: null,
   dialog: false,
   changes: 0,
 });
@@ -79,10 +76,7 @@ function run(action: ClaudeAuthAction, onMessage: (msg: AuthMessage) => void): {
         else onMessage(msg);
       } else if (ev.type === "stderr") {
         errors.push(ev.line);
-        // The first start of all installs the SDK.
-        if (/^\s*(Installed|Prepared|Downloading|Resolved|Building)/.test(ev.line)) authStore.set({ setup: ev.line.trim() });
       } else {
-        if (authStore.get().setup) authStore.set({ setup: null });
         if (failure || ev.code) reject(new Error(failure ?? (errors.slice(-3).join("\n") || "Claude Code could not be started.")));
         else resolve();
       }

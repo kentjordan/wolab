@@ -59,13 +59,11 @@ interface JupyterServerState {
   status: ServerStatus;
   info: JupyterServerInfo | null;
   error: string | null;
-  /** What is being downloaded when Jupyter is used for the first time. */
-  setup: string | null;
   external: ExternalServer | null;
   running: RunningKernel[];
 }
 
-export const jupyterServerStore = createStore<JupyterServerState>({ status: "stopped", info: null, error: null, setup: null, external: null, running: [] });
+export const jupyterServerStore = createStore<JupyterServerState>({ status: "stopped", info: null, error: null, external: null, running: [] });
 
 const externalKey = (root: string) => `an.jupyter.server:${root}`;
 
@@ -81,7 +79,7 @@ let epoch = 0;
 function serverChanged(state: Partial<JupyterServerState>) {
   epoch++;
   starting = null;
-  jupyterServerStore.set({ info: null, error: null, setup: null, running: [], ...state });
+  jupyterServerStore.set({ info: null, error: null, running: [], ...state });
 }
 
 async function connect(): Promise<JupyterServerInfo> {
@@ -100,17 +98,17 @@ export function ensureJupyterServer(): Promise<JupyterServerInfo> {
   const { status, info, external } = jupyterServerStore.get();
   if (status === "running" && info && external) return Promise.resolve(info);
   // Asking for the project's own server again is cheap: it then uses a .venv created meanwhile.
-  if (status !== "running") jupyterServerStore.set({ status: "starting", error: null, info: null, setup: null });
+  if (status !== "running") jupyterServerStore.set({ status: "starting", error: null, info: null });
   const at = epoch;
   const attempt = connect().then(
     (result) => {
       if (epoch !== at) throw new HostError("The Jupyter server was stopped.", "STOPPED");
-      jupyterServerStore.set({ status: "running", info: result, error: null, setup: null });
+      jupyterServerStore.set({ status: "running", info: result, error: null });
       return result;
     },
     (err: unknown) => {
       if (epoch !== at) throw new HostError("The Jupyter server was stopped.", "STOPPED");
-      jupyterServerStore.set({ status: "error", info: null, error: errorMessage(err), setup: null, running: [] });
+      jupyterServerStore.set({ status: "error", info: null, error: errorMessage(err), running: [] });
       throw err;
     },
   );
@@ -249,8 +247,5 @@ listenToHost({
   onExit() {
     if (jupyterServerStore.get().status === "running") serverChanged({ status: "error", error: "Jupyter stopped unexpectedly." });
     serverHooks.stopped();
-  },
-  onSetup(line) {
-    if (jupyterServerStore.get().status === "starting") jupyterServerStore.set({ setup: line });
   },
 });

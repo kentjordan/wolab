@@ -479,8 +479,8 @@ export class Conversation {
       if (generation === this.generation) this.handleEvent(ev);
     };
     const ready = new Promise<void>((resolve, reject) => {
-      // The first start may install claude-agent-sdk via uv, so allow plenty of time.
-      const timer = window.setTimeout(() => reject(new Error("The Claude Code SDK did not start in time.")), 15 * 60_000);
+      // Seconds, usually. A very busy Mac may need longer.
+      const timer = window.setTimeout(() => reject(new Error("The Claude Code SDK did not start in time.")), 2 * 60_000);
       this.ready = {
         resolve: () => {
           window.clearTimeout(timer);
@@ -859,11 +859,6 @@ export class Conversation {
     this.lastEventAt = Date.now();
     if (ev.type === "stderr") {
       this.patch({ stderr: [...this.state.stderr.slice(-40), ev.line] });
-      // While starting, surface uv's install progress for the SDK.
-      const line = ev.line.trim();
-      if (this.state.phase === "starting" && line) {
-        this.setActivity(/^(Installed|Prepared|Downloading|Resolved|Building)/.test(line) ? `Setting up Claude Code SDK: ${line}` : "Starting Claude Code SDK…");
-      }
       return;
     }
     if (ev.type === "exit") return this.handleExit(ev.code);

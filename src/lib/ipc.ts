@@ -70,7 +70,7 @@ export interface MarimoInfo {
 
 /** How the Claude Code Python SDK sidecar is launched. */
 export interface ClaudeInfo {
-  /** "uv" (installs claude-agent-sdk on demand) or "python" (SDK already installed). */
+  /** "uv", or "python" when there is no uv but a Python that has claude-agent-sdk. */
   runtime: "uv" | "python" | null;
   runtimePath: string | null;
   /** `claude` CLI on PATH, if any (used for "open in terminal"). */

@@ -12,7 +12,7 @@ import { DataExplorer, newExplorerMemory, type ExplorerMemory } from "./DataExpl
 import { DataGrid } from "./DataGrid";
 import { localFetcher } from "./localData";
 import { SqlEditor, type SqlEditorApi } from "./SqlEditor";
-import { ErrorState, KindIcon, LoadingState, markServiceAnswered, Spinner, useRequest } from "./common";
+import { ErrorState, KindIcon, LoadingState, Spinner, useRequest } from "./common";
 import { fmtCompact, fmtInt, formatBytes, inferKinds } from "./format";
 import "./data.css";
 
@@ -163,12 +163,10 @@ function QueryPanel({
       const t0 = performance.now();
       try {
         const res = await dataApi.dbQuery(path, sql, QUERY_LIMIT);
-        markServiceAnswered();
         if (id !== runId.current) return;
         memory.result = { id, columns: inferKinds(res.columns, res.rows), rows: res.rows, truncated: res.truncated, ms: performance.now() - t0 };
         setResult(memory.result);
       } catch (err) {
-        markServiceAnswered();
         if (id !== runId.current) return;
         setError(errorMessage(err));
       } finally {

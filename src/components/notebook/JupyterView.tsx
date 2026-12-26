@@ -280,19 +280,11 @@ function KernelBanner({ session }: { session: JupyterSession }) {
   const error = useStore(session.store, (s) => s.kernelError);
   const notice = useStore(session.store, (s) => s.kernelNotice);
   const env = useStore(projectStore, (s) => s.env);
-  const setup = useStore(jupyterServerStore, (s) => (s.status === "starting" ? s.setup : null));
   const installing = useStore(pythonSetupStore, (s) => isInstalling(s, "ipykernel"));
   const step = useStore(pythonSetupStore, (s) => s.step);
   const log = useStore(pythonSetupStore, (s) => s.log);
   const failed = useStore(pythonSetupStore, (s) => installError(s, "ipykernel"));
 
-  if (kernel === "starting" && setup) {
-    return (
-      <Banner kind="info">
-        Setting up Jupyter for the first time. <span className="muted">{stripAnsi(setup)}</span>
-      </Banner>
-    );
-  }
   if (kernel === "missing" && installing) {
     return (
       <Banner kind="info">

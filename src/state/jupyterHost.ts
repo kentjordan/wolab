@@ -20,8 +20,6 @@ interface Listener {
   onEvent?(event: HostEvent): void;
   /** The process ended: the server and every kernel it started are gone. */
   onExit?(): void;
-  /** Download progress while Jupyter is set up on first use. */
-  onSetup?(line: string | null): void;
 }
 
 const listeners = new Set<Listener>();
@@ -55,7 +53,6 @@ function connect(): Host {
   ready.catch(() => undefined);
   const current: Host = { ready, pending };
   host = current;
-  let started = false;
   const stderr: string[] = [];
 
   const end = (error: HostError) => {
@@ -77,7 +74,6 @@ function connect(): Host {
     if (ev.type === "stderr") {
       stderr.push(ev.line);
       if (stderr.length > 30) stderr.shift();
-      if (!started && host === current) for (const l of listeners) l.onSetup?.(ev.line.trim());
       return;
     }
     let msg: Record<string, unknown>;
@@ -87,9 +83,7 @@ function connect(): Host {
       return;
     }
     if (msg.event === "ready") {
-      started = true;
       markReady();
-      if (host === current) for (const l of listeners) l.onSetup?.(null);
     } else if (typeof msg.id === "number") {
       const p = pending.get(msg.id);
       pending.delete(msg.id);

@@ -21,7 +21,7 @@ import {
 import { ArrowDown, ArrowUp, Funnel, FunnelX, ScanSearch, Search, X } from "lucide-react";
 import type { Cell, ColumnInfo, ColumnKind, Filter, FilterOp, RowsPage, SortSpec } from "../../../lib/dataApi";
 import { errorMessage } from "../../../lib/ipc";
-import { markServiceAnswered, Spinner, TypeBadge } from "./common";
+import { Spinner, TypeBadge } from "./common";
 import { cellText, copyText, fmtInt } from "./format";
 import "./data.css";
 
@@ -431,7 +431,6 @@ export function DataGrid({ columns, fetchPage, reloadKey = 0, totalRows = null, 
     fetchRef
       .current({ offset: target * PAGE, limit: PAGE, sort: q.sort, filters: q.filters, search: q.search })
       .then((res) => {
-        markServiceAnswered();
         if (!mountedRef.current || g !== genRef.current) return;
         cache.set(target, { rows: res.rows, gen: g });
         totalGenRef.current = g;
@@ -446,7 +445,6 @@ export function DataGrid({ columns, fetchPage, reloadKey = 0, totalRows = null, 
         setTick((t) => t + 1);
       })
       .catch((err) => {
-        markServiceAnswered();
         if (!mountedRef.current || g !== genRef.current) return;
         errorGenRef.current = g;
         setError(errorMessage(err));

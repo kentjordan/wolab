@@ -140,7 +140,6 @@ function ClaudeStatus() {
   const info = useStore(claudeStore, (s) => s.info);
   const signedIn = useStore(authStore, (s) => s.signedIn);
   const account = useStore(authStore, (s) => s.account);
-  const setup = useStore(authStore, (s) => s.setup);
   if (!info) return <div className="env-check">Checking for Claude Code…</div>;
   if (!info.runtime)
     return (
@@ -167,7 +166,7 @@ function ClaudeStatus() {
   if (!account)
     return (
       <div className="env-check" title={info.runtimePath ?? undefined}>
-        {setup ? `Setting up Claude Code: ${setup}` : `Claude Code runs on ${info.runtime === "uv" ? "uv" : "Python"}`}
+        Claude Code runs on {info.runtime === "uv" ? "uv" : "Python"}
       </div>
     );
   return (

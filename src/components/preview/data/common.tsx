@@ -1,23 +1,11 @@
-// Shared pieces for the data viewers: request hook with "service starting"
-// awareness, loading/error states and column type badges.
+// Shared pieces for the data viewers: request hook, loading/error states and
+// column type badges.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Braces, Calendar, Hash, LoaderCircle, RefreshCw, ToggleLeft, Type } from "lucide-react";
 import type { ColumnInfo, ColumnKind } from "../../../lib/dataApi";
 import { errorMessage } from "../../../lib/ipc";
 import { PreviewMessage } from "../PreviewToolbar";
 import { kindLabel } from "./format";
-
-// The data service starts lazily (and installs DuckDB on first use), so the
-// very first request can take a while. Track whether it has answered once.
-let serviceAnswered = false;
-
-export function markServiceAnswered() {
-  serviceAnswered = true;
-}
-
-export function isServiceStarted() {
-  return serviceAnswered;
-}
 
 export interface RequestState<T> {
   data: T | undefined;
@@ -46,11 +34,9 @@ export function useRequest<T>(key: string | null, fn: () => Promise<T>): Request
     setState((s) => ({ data: s.data, error: null, loading: true }));
     fnRef.current().then(
       (data) => {
-        markServiceAnswered();
         if (!cancelled) setState({ data, error: null, loading: false });
       },
       (err) => {
-        markServiceAnswered();
         if (!cancelled) setState({ data: undefined, error: errorMessage(err), loading: false });
       },
     );
@@ -67,14 +53,9 @@ export function Spinner({ size = 14 }: { size?: number }) {
   return <LoaderCircle size={size} className="spin dx-spinner" aria-hidden />;
 }
 
-/** Centered loading state that explains the slow first start of the data service. */
 export function LoadingState({ label = "Loading…", detail }: { label?: string; detail?: string }) {
-  const starting = !isServiceStarted();
   return (
-    <PreviewMessage
-      title={starting ? "Starting data service…" : label}
-      detail={starting ? "The first run sets up DuckDB in the background — this can take a minute." : detail}
-    >
+    <PreviewMessage title={label} detail={detail}>
       <Spinner size={18} />
     </PreviewMessage>
   );

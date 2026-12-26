@@ -18,7 +18,7 @@ import { dataApi, type ExcelCell, type ExcelRange, type SheetInfo } from "../../
 import { errorMessage } from "../../../lib/ipc";
 import { useStore } from "../../../lib/store";
 import { uiStore } from "../../../state/ui";
-import { markServiceAnswered, Spinner } from "./common";
+import { Spinner } from "./common";
 import { formatExcelValue, generalNumber } from "./excelFormat";
 import { colLetter, fmtInt, fmtNum } from "./format";
 import "./data.css";
@@ -168,7 +168,6 @@ export function SheetGrid({ path, sheet, reloadKey, memory }: { path: string; sh
     dataApi
       .excelRange(path, sheet.name, target * WINDOW, WINDOW, COL_LIMIT)
       .then((res) => {
-        markServiceAnswered();
         if (!mountedRef.current || g !== genRef.current) return;
         cacheRef.current.set(target, { rows: res.rows, gen: g });
         metaGenRef.current = g;
@@ -183,7 +182,6 @@ export function SheetGrid({ path, sheet, reloadKey, memory }: { path: string; sh
         setTick((t) => t + 1);
       })
       .catch((err) => {
-        markServiceAnswered();
         if (!mountedRef.current || g !== genRef.current) return;
         errorGenRef.current = g;
         setError(errorMessage(err));

@@ -9,9 +9,8 @@
 //!
 //! Signing in and out runs through the same sidecar (`claude_auth`).
 //!
-//! The sidecar is started with `uv run --script` (the SDK is installed into
-//! uv's cache on first use) or, without uv, with a Python interpreter that
-//! already has `claude_agent_sdk` installed.
+//! The sidecar is started with `uv run --script` or, without uv, with a Python
+//! interpreter that has `claude_agent_sdk` installed.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -78,8 +77,8 @@ impl ClaudeManager {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClaudeInfo {
-    /// "uv" (installs claude-agent-sdk on demand), "python" (SDK already
-    /// installed) or null when neither is available.
+    /// "uv", "python" (one that has claude-agent-sdk) or null when neither is
+    /// available.
     runtime: Option<String>,
     runtime_path: Option<String>,
     /// The `claude` CLI on PATH, used for "open in terminal".
