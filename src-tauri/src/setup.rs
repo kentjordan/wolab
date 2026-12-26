@@ -13,7 +13,8 @@ use tauri::ipc::Channel;
 
 use crate::{AppState, env, process, python};
 
-const SETUP_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+/// uv gives up on its own when a download stalls; a slow one may take this long.
+const SETUP_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -175,7 +176,7 @@ fn run_streaming(
             Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(30)),
             Ok(None) => {
                 process::terminate(&mut child, Duration::from_millis(500));
-                return Err("Setup timed out after 15 minutes.".into());
+                return Err("Setup timed out after an hour.".into());
             }
             Err(e) => return Err(e.to_string()),
         }
