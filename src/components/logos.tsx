@@ -1,7 +1,7 @@
 // The logos of the two notebook kinds, where a project or a part of wolab stands for one of them.
 
 /** From JupyterLab (Project Jupyter Contributors, BSD-3-Clause). Its dots follow the theme. */
-export function JupyterLogo({ size = 21 }: { size?: number }) {
+export function JupyterLogo({ size = 19 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="-6 0 51 51" aria-hidden="true">
       <path
@@ -17,6 +17,6 @@ export function JupyterLogo({ size = 21 }: { size?: number }) {
 }
 
 /** From marimo (Apache-2.0). */
-export function MarimoLogo({ size = 21 }: { size?: number }) {
+export function MarimoLogo({ size = 19 }: { size?: number }) {
   return <img src="/marimo.png" width={size} height={size} alt="" draggable={false} />;
 }

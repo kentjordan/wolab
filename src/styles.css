@@ -4667,7 +4667,7 @@ textarea.ask-option::placeholder {
   height: 100%;
   display: flex;
   background: var(--window);
-  font-size: 13px;
+  font-size: 11.5px;
   animation: start-in 0.2s ease-out;
 }
 
@@ -4718,7 +4718,7 @@ textarea.ask-option::placeholder {
 .start-hero {
   display: flex;
   align-items: center;
-  gap: 17px;
+  gap: 16px;
 }
 
 /* The picture has an edge of its own around the icon, which is 72 px wide. */
@@ -4730,15 +4730,15 @@ textarea.ask-option::placeholder {
 }
 
 .start-hero h1 {
-  font-size: 29px;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 36px;
-  letter-spacing: -0.022em;
+  line-height: 26px;
+  letter-spacing: -0.02em;
 }
 
 .start-hero p {
-  max-width: 320px;
-  line-height: 18px;
+  max-width: 280px;
+  line-height: 15px;
   color: var(--text-muted);
   text-wrap: balance;
 }
@@ -4751,10 +4751,10 @@ textarea.ask-option::placeholder {
 }
 
 .start :is(h3, legend) {
-  padding: 0 2px 8px;
-  font-size: 12px;
+  padding: 0 2px 7px;
+  font-size: 10.5px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 14px;
   color: var(--text-muted);
 }
 
@@ -4766,15 +4766,14 @@ textarea.ask-option::placeholder {
 
 .start-card {
   display: grid;
-  grid-template-columns: 23px 1fr;
+  grid-template-columns: 20px 1fr;
   align-items: center;
-  gap: 11px;
-  height: 44px;
-  padding: 0 14px;
-  border-radius: 12px;
+  gap: 10px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
   background: var(--card);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -4807,7 +4806,7 @@ textarea.ask-option::placeholder {
   justify-content: center;
   gap: 0;
   padding: 0;
-  line-height: 17px;
+  line-height: 14px;
 }
 
 .versions input {
@@ -4816,8 +4815,8 @@ textarea.ask-option::placeholder {
 }
 
 .versions .start-card span {
-  font-size: 10px;
-  line-height: 12px;
+  font-size: 9px;
+  line-height: 11px;
   color: var(--text-muted);
 }
 
@@ -4837,7 +4836,7 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 }
 
 .start details {
-  font-size: 12px;
+  font-size: 10.5px;
   color: var(--text-muted);
 }
 
@@ -4848,7 +4847,7 @@ fieldset:disabled .start-card:not(:has(:checked)) {
   padding: 8px 11px;
   border-radius: 10px;
   background: var(--card);
-  font: 11px/1.5 var(--mono);
+  font: 10px/1.5 var(--mono);
   white-space: pre-wrap;
   user-select: text;
   -webkit-user-select: text;
@@ -4860,9 +4859,9 @@ fieldset:disabled .start-card:not(:has(:checked)) {
   align-items: center;
   gap: 8px;
   /* The same with and without buttons, so that what is above stays where it is. */
-  height: 44px;
-  padding-bottom: 15px;
-  font-size: 12px;
+  height: 42px;
+  padding-bottom: 16px;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -4912,12 +4911,12 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 }
 
 .start .pill {
-  height: 29px;
-  padding: 0 15px;
-  border-radius: 15px;
+  height: 26px;
+  padding: 0 13px;
+  border-radius: 13px;
   background: var(--fill);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -4957,7 +4956,7 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 
 .start-panel h2 {
   flex: 1;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -5001,7 +5000,7 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 }
 
 .start-list li {
-  border-radius: 12px;
+  border-radius: 11px;
   transition: background 0.15s;
 }
 
@@ -5011,15 +5010,15 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 
 .start-row {
   display: grid;
-  grid-template-columns: 21px minmax(0, 1fr) auto;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
   align-content: center;
-  column-gap: 11px;
+  column-gap: 10px;
   width: 100%;
-  min-height: 52px;
-  padding: 0 10px 0 11px;
-  border-radius: 12px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: 11px;
   text-align: left;
-  line-height: 17px;
+  line-height: 14px;
 }
 
 .start-row > :is(svg, img) {
@@ -5045,14 +5044,14 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 .start-row > span {
   grid-area: 2 / 2 / 3 / 4;
   /* Before the details are there. */
-  min-height: 17px;
-  font-size: 11.5px;
+  min-height: 14px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .start-row > time {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-muted);
 }
 
@@ -5080,11 +5079,11 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 .start dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 11px 16px;
-  padding: 10px 0 13px;
+  gap: 9px 16px;
+  padding: 9px 0 11px;
   border-top: 1px solid var(--hair);
-  font-size: 11.5px;
-  line-height: 17px;
+  font-size: 10px;
+  line-height: 14px;
 }
 
 .start dt {
@@ -5114,7 +5113,7 @@ fieldset:disabled .start-card:not(:has(:checked)) {
   grid-area: 1 / 3 / 3 / 4;
   align-self: center;
   display: grid;
-  font-size: 11.5px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }

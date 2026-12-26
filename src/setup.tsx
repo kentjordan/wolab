@@ -90,11 +90,11 @@ function Setup() {
             return (
               <li key={id} className={state === "running" ? "selected" : undefined}>
                 <div className="start-row">
-                  <Icon size={id === "jupyter" ? 21 : 18} />
+                  <Icon size={id === "jupyter" ? 19 : 16} />
                   <b>{name}</b>
                   <span>{state === "running" && got ? `${Math.round(got)} of ${size} MB` : use}</span>
                   <div className={`start-state ${state}`}>
-                    {state === "waiting" ? `${size} MB` : state === "running" ? <LoaderCircle size={16} className="spin" /> : state === "done" ? <CircleCheck size={16} /> : <CircleX size={16} />}
+                    {state === "waiting" ? `${size} MB` : state === "running" ? <LoaderCircle size={14} className="spin" /> : state === "done" ? <CircleCheck size={14} /> : <CircleX size={14} />}
                   </div>
                 </div>
               </li>

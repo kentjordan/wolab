@@ -44,7 +44,7 @@ export function Start() {
             const Icon = TEMPLATE_ICON[t.id];
             return (
               <button key={t.id} className="start-card" title={t.description} onClick={() => openNewProject(t.id)}>
-                <Icon size={isLogo(Icon) ? 23 : 20} />
+                <Icon size={isLogo(Icon) ? 20 : 17} />
                 {t.title}
               </button>
             );
@@ -124,7 +124,7 @@ function RecentProject({ path, selected, onSelect }: { path: string; selected: b
           ]);
         }}
       >
-        <Icon size={isLogo(Icon) ? 21 : 18} />
+        <Icon size={isLogo(Icon) ? 19 : 16} />
         <b>{basename(path)}</b>
         {at && !gone && <time title={new Date(at).toLocaleString()}>{ago(at)}</time>}
         <span>{gone ? "Folder not found" : kind}</span>
