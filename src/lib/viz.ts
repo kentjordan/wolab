@@ -92,6 +92,13 @@ export function vizFromFrameHtml(srcdoc: string): VizSpec {
   return extractPlotlyFigure(srcdoc) ?? { kind: "html", html: srcdoc };
 }
 
+/** Adds a tag to a page, before everything the page loads itself. */
+export function intoHead(html: string, tag: string): string {
+  const before = /<head(\s[^>]*)?>/i.exec(html) ?? /<html(\s[^>]*)?>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
+  const at = before ? before.index + before[0].length : 0;
+  return html.slice(0, at) + tag + html.slice(at);
+}
+
 /** Visualization specs for marimo chart elements found in an HTML output. */
 export function vizFromMarimoElement(el: Element): VizSpec | null {
   const tag = el.tagName.toLowerCase();
@@ -131,7 +138,7 @@ export function vizTitle(spec: VizSpec, fallback = "Visualization"): string {
   if (spec.kind === "plotly") {
     const title = spec.figure.layout?.title as { text?: string } | string | undefined;
     const text = typeof title === "string" ? title : title?.text;
-    if (text) return text.replace(/<[^>]+>/g, "");
+    if (text) return text.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "");
   }
   if (spec.kind === "vega") {
     const title = spec.spec.title as string | { text?: string } | undefined;

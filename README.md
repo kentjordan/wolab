@@ -89,6 +89,7 @@ src-tauri/src/                Rust backend
   jupyter.rs, data.rs         sidecars for Jupyter and for data files (JSON lines)
   claude.rs                   Claude sessions and `claude auth` (process + JSON lines)
   attachments.rs              pictures and dropped files for Claude
+  save_as.rs                  asks where to save the picture of a chart
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   sidecar.rs, setup_window.rs the Python helpers; the window that installs what they need
@@ -99,6 +100,7 @@ src-tauri/resources/
   jupyter_host.py             runs or connects to a Jupyter server and drives its kernels
   data_service.py             DuckDB/pyarrow/openpyxl previews and profiling
 public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
+public/viz/downloads.js       takes the pictures that charts save, for every sandboxed output
 ```
 
 ### How the pieces stay in sync
@@ -128,7 +130,9 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
 - **Visualizations.** Plotly, Vega-Lite (Altair), Bokeh and other HTML outputs render in an
   `allow-scripts` sandbox with an opaque origin (bundled libraries, offline); images render
   natively. Any chart can open in an in-app window that stays bound to its cell and refreshes
-  when it re-runs. Windows can be saved as `.ade/visualizations/*.viz.json`.
+  when it re-runs. Windows can be saved as `.ade/visualizations/*.viz.json`. A sandbox can't
+  save files, so the picture from a chart's own button (Plotly's camera, for example) goes to
+  wolab, which asks where to save it.
 - **File previews.** `components/preview/PreviewRegistry.ts` maps extensions to lazily
   loaded viewers. Binary files are served through the asset protocol, scoped to the open
   project. Data files go through the DuckDB sidecar, which pages, sorts, filters and profiles

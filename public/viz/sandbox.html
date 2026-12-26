@@ -8,8 +8,10 @@
       Sandboxed visualization renderer. Loaded in an <iframe sandbox="allow-scripts">
       (opaque origin: no access to the app, its storage, or its native IPC).
       The parent posts {type:"render", spec, theme}; this page replies with
-      {type:"ready"}, {type:"size", height}, {type:"rendered"} or {type:"error"}.
+      {type:"ready"}, {type:"size", height}, {type:"rendered"} or {type:"error"},
+      and with {type:"save", file, name} when the user saves a picture of the chart.
     -->
+    <script src="downloads.js"></script>
     <style>
       html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
       body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; color: #dcdee6; }
@@ -74,8 +76,37 @@
           return out;
         }
 
+        /** The chart as it is zoomed now, but in its own colors, not in those for wolab's dark theme. */
+        function pictureOf(el) {
+          var own = el.__adeLayout;
+          var layout = Object.assign({}, el.layout);
+          function restore(target, from, keys) {
+            keys.forEach(function (k) { if (from[k] === undefined) delete target[k]; else target[k] = from[k]; });
+          }
+          restore(layout, own, ["paper_bgcolor", "plot_bgcolor", "font", "legend"]);
+          axisKeys(layout).forEach(function (k) {
+            if (!layout[k]) return;
+            layout[k] = Object.assign({}, layout[k]);
+            restore(layout[k], own[k] || {}, ["gridcolor", "zerolinecolor", "linecolor"]);
+          });
+          return { data: el.data, layout: layout, config: el.__adeConfig };
+        }
+
+        /** What Plotly's camera button does. Its own way ends with "Image download succeeded" in any case. */
+        async function savePicture(el, options) {
+          var url = await Plotly.toImage(pictureOf(el), {
+            format: options.format,
+            width: options.width || el.clientWidth,
+            height: options.height || el.clientHeight,
+            scale: options.scale || 2,
+          });
+          window.wolabSave(await (await fetch(url)).blob(), options.filename);
+          return new Promise(function () {}); // wolab says where the file is
+        }
+
         async function renderPlotly(spec, theme, fill) {
           await load("plotly.min.js");
+          Plotly.register({ moduleType: "apiMethod", name: "downloadImage", fn: savePicture });
           var fig = spec.figure || {};
           var layout = themedPlotlyLayout(fig.layout || {}, theme, fill);
           var config = Object.assign({ responsive: true, displaylogo: false, scrollZoom: true }, fig.config || {});
@@ -85,6 +116,8 @@
             el = document.getElementById("plotly-root");
           }
           el.style.height = fill ? "100vh" : (layout.height || 450) + "px";
+          el.__adeLayout = fig.layout || {};
+          el.__adeConfig = config;
           // Plotly.react keeps zoom/pan/legend/selection state when uirevision is unchanged.
           await Plotly.react(el, fig.data || [], layout, config);
           if (!el.__adeBound) {

@@ -2,8 +2,9 @@
 // opaque origin (no access to the app or its native APIs); images render natively.
 import { memo, useEffect, useRef, useState } from "react";
 import { useStore } from "../../lib/store";
-import type { VizSpec } from "../../lib/viz";
+import { vizTitle, type VizSpec } from "../../lib/viz";
 import { uiStore } from "../../state/ui";
+import { HtmlFrame, useSaves } from "./HtmlFrame";
 
 const SANDBOX_URL = "/viz/sandbox.html";
 
@@ -13,8 +14,7 @@ export const VizFrame = memo(function VizFrame({ spec, fill, adaptTheme = true }
     return <img className={`viz-image${fill ? " fill" : ""}`} src={spec.src} alt="visualization" draggable={false} />;
   }
   if (spec.kind === "html") {
-    // Interactive documents (Bokeh, folium, ...) run in their own sandbox.
-    return <iframe className={`viz-frame${fill ? " fill" : ""}`} sandbox="allow-scripts" srcDoc={spec.html} aria-label="Chart" />;
+    return <HtmlFrame className={`viz-frame${fill ? " fill" : ""}`} html={spec.html} title="chart" aria-label="Chart" />;
   }
   return <SandboxChart spec={spec} fill={fill} theme={theme} adaptTheme={adaptTheme} />;
 });
@@ -25,6 +25,7 @@ function SandboxChart({ spec, fill, theme, adaptTheme }: { spec: VizSpec; fill?:
   // Plotly's default is 450; close to the final height, what's below doesn't jump.
   const [height, setHeight] = useState(fill ? 0 : spec.kind === "plotly" ? Number(spec.figure.layout?.height) || 450 : 380);
   const [error, setError] = useState<string | null>(null);
+  useSaves(ref, vizTitle(spec, "chart"));
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {

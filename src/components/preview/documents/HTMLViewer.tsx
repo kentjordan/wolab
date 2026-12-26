@@ -6,7 +6,9 @@ import { useMemo, useState } from "react";
 import { Maximize, Minimize, Monitor, RotateCw, ShieldCheck, ShieldOff, Smartphone, Tablet } from "lucide-react";
 import { PreviewToolbar, ToolbarButton, ToolbarSeparator } from "../PreviewToolbar";
 import type { PreviewProps } from "../types";
-import { dirname } from "../../../lib/paths";
+import { HtmlFrame } from "../../viz/HtmlFrame";
+import { basename, dirname } from "../../../lib/paths";
+import { intoHead } from "../../../lib/viz";
 import { useFullscreen } from "../shared/useFullscreen";
 import { useKeptState } from "../shared/useKept";
 import { useTextFile } from "../shared/useTextFile";
@@ -18,25 +20,16 @@ import "./documents.css";
 type Device = "desktop" | "tablet" | "mobile";
 const DEVICE_WIDTH: Record<Device, number | null> = { desktop: null, tablet: 820, mobile: 390 };
 
-/** Adds a <base> so relative links, styles and images resolve next to the file. */
-function withBase(html: string, baseHref: string): string {
-  const base = `<base href="${baseHref.replace(/"/g, "%22")}">`;
-  if (/<head(\s[^>]*)?>/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}${base}`);
-  if (/<html(\s[^>]*)?>/i.test(html)) return html.replace(/<html(\s[^>]*)?>/i, (m) => `${m}<head>${base}</head>`);
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  if (doctype) return `${doctype[0]}${base}${html.slice(doctype[0].length)}`;
-  return `${base}${html}`;
-}
-
 export default function HTMLViewer({ path, version }: PreviewProps) {
   const file = useTextFile(path, version);
   const fs = useFullscreen<HTMLDivElement>();
   const [scripts, setScripts] = useKeptState(path, "scripts", false);
   const [device, setDevice] = useKeptState<Device>(path, "device", "desktop");
   const [reloadKey, setReloadKey] = useState(0);
-  const srcDoc = useMemo(() => (file.text == null ? null : withBase(file.text, assetPathUrl(dirname(path), true))), [file.text, path]);
+  // The <base> lets relative links, styles and pictures resolve next to the file.
+  const html = useMemo(() => (file.text == null ? null : intoHead(file.text, `<base href="${assetPathUrl(dirname(path), true).replace(/"/g, "%22")}">`)), [file.text, path]);
 
-  if (srcDoc == null) {
+  if (html == null) {
     if (file.error) return <ErrorState title="Could not open this file" detail={file.error} path={path} />;
     return <LoadingState />;
   }
@@ -78,15 +71,15 @@ export default function HTMLViewer({ path, version }: PreviewProps) {
       </PreviewToolbar>
       <div className={`pv-body htmlv-body${width ? " framed" : ""}`}>
         <ReloadBar active={file.loading} />
-        <iframe
+        <HtmlFrame
           key={`${reloadKey}:${scripts ? 1 : 0}`}
           className="htmlv-frame"
           style={width ? { width, flex: "0 0 auto" } : undefined}
           aria-label="HTML preview"
-          // Never add allow-same-origin: the page must stay isolated from the app.
-          sandbox={scripts ? "allow-scripts" : ""}
           referrerPolicy="no-referrer"
-          srcDoc={srcDoc}
+          html={html}
+          title={basename(path).replace(/\.\w+$/, "")}
+          scripts={scripts}
         />
       </div>
     </div>
