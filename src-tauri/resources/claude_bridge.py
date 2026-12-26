@@ -27,6 +27,7 @@ stdout (bridge -> IDE)
         what became of a message; sent during a turn it starts with Claude's
         next step, or as a turn of its own
     {"type": "permission_request", "id": "...", "tool_name": ..., "input": ...}
+    {"type": "permission_withdrawn", "id": "..."}    (Claude Code went on without an answer)
     {"type": "control_result", "request_id": "...", "ok": bool, ...}
     {"type": "bridge_error", "message": "..."}
 
@@ -367,6 +368,9 @@ async def main() -> None:
         )
         try:
             response = await future
+        except asyncio.CancelledError:
+            emit({"type": "permission_withdrawn", "id": request_id})
+            raise
         finally:
             pending.pop(request_id, None)
         if response.get("behavior") == "allow":

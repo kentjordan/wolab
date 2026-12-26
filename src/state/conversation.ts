@@ -748,13 +748,13 @@ export class Conversation {
       status: decision === "allow" ? "allowed" : decision === "always" ? "always" : "denied",
       input: decision === "deny" ? it.input : (opts.updatedInput ?? it.input), // keeps the answers to questions
     }));
-    const next = this.requests[0];
     const runs = decision !== "deny" && !INTERACTIVE_TOOLS.has(item.toolName);
-    this.patch(
-      next
-        ? { activity: waitingFor(next.toolName, next.input) }
-        : { awaitingPermission: false, awaitingSince: 0, activity: runs ? describeTool(item.toolName, item.input, this.root) : "Thinking…" },
-    );
+    this.requestSettled(runs ? describeTool(item.toolName, item.input, this.root) : "Thinking…");
+  }
+
+  private requestSettled(activity: string) {
+    const next = this.requests[0];
+    this.patch(next ? { activity: waitingFor(next.toolName, next.input) } : { awaitingPermission: false, awaitingSince: 0, activity });
   }
 
   async setPermissionMode(mode: PermissionMode) {
@@ -923,6 +923,11 @@ export class Conversation {
         break;
       case "permission_request":
         this.handlePermissionRequest(msg);
+        break;
+      case "permission_withdrawn":
+        if (!this.requests.some((it) => it.id === msg.id)) break; // answered just before
+        this.setItems(this.items.filter((it) => it.id !== msg.id));
+        this.requestSettled("Thinking…");
         break;
       case "ide_action": {
         const { procId } = this.state;
