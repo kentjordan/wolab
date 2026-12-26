@@ -10,7 +10,7 @@ use std::process::Command;
 
 use tauri::{AppHandle, Manager};
 
-use crate::process;
+use crate::{env, process};
 
 pub struct Sidecar {
     pub file: &'static str,
@@ -52,6 +52,13 @@ fn write_if_changed(path: &Path, content: &str) -> Result<(), String> {
     std::fs::write(&tmp, content)
         .and_then(|_| std::fs::rename(&tmp, path))
         .map_err(|e| format!("Cannot write {}: {e}", path.display()))
+}
+
+/// The uv that comes with the app, or the one on PATH in a development build.
+pub fn uv() -> Option<PathBuf> {
+    env::bundled_tools()
+        .map(|dir| dir.join("uv"))
+        .or_else(|| env::which("uv"))
 }
 
 /// `uv run` for an installed sidecar script, with its locked dependencies.

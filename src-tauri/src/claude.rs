@@ -114,7 +114,7 @@ fn python_with_sdk() -> Option<PathBuf> {
 
 /// Pick the runtime: uv (preferred, manages the SDK) or a Python that has the SDK.
 fn resolve_runtime() -> Option<(String, PathBuf)> {
-    if let Some(uv) = env::which("uv") {
+    if let Some(uv) = sidecar::uv() {
         return Some(("uv".into(), uv));
     }
     python_with_sdk().map(|py| ("python".into(), py))

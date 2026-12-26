@@ -89,6 +89,16 @@ pub fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Where the app keeps uv. A development build has none and uses the one on PATH.
+pub fn bundled_tools() -> Option<PathBuf> {
+    let dir = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .parent()?
+        .join("Helpers");
+    dir.is_dir().then_some(dir)
+}
+
 pub fn is_executable(path: &Path) -> bool {
     let Ok(meta) = std::fs::metadata(path) else {
         return false;
@@ -132,6 +142,10 @@ fn compute_search_path() -> String {
         ] {
             parts.push(p.to_owned());
         }
+    }
+    // Last, so that a uv of the user's own goes first.
+    if let Some(dir) = bundled_tools() {
+        parts.push(dir.to_string_lossy().into_owned());
     }
     let mut seen = HashSet::new();
     parts

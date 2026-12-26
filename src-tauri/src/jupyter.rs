@@ -16,7 +16,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use crate::sidecar::{self, Sidecar, sidecar};
-use crate::{AppState, env, process};
+use crate::{AppState, process};
 
 const HOST: Sidecar = sidecar!("jupyter_host.py");
 /// Time for the host to stop its Jupyter server and the kernels.
@@ -59,7 +59,7 @@ pub async fn jupyter_start(
     on_event: Channel<JupyterEvent>,
 ) -> Result<String, String> {
     let script = HOST.install(&app)?;
-    let uv = env::which("uv")
+    let uv = sidecar::uv()
         .ok_or("Jupyter notebooks need uv to run the Jupyter server. Install it from https://docs.astral.sh/uv/ and try again.")?;
     if let Some(mut old) = state.jupyter.take_child() {
         std::thread::spawn(move || process::terminate_after(&mut old, STOP_GRACE));
