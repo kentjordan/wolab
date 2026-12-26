@@ -516,7 +516,7 @@ function MessageList() {
     const children = new Map<string, ChatItem[]>();
     const top: ChatItem[] = [];
     const toolIds = new Set(items.filter((i) => i.kind === "tool").map((i) => i.id));
-    // Answered permission prompts are shown as a badge on their tool card.
+    // Permission prompts are shown as a badge on their tool card.
     // Questions have a card of their own, with the answers, instead of the tool's
     // (except those answered before the answers were kept).
     const permissions = new Map<string, string>();
@@ -524,11 +524,11 @@ function MessageList() {
     for (const it of items) {
       if (it.kind !== "permission" || !it.toolUseId || !toolIds.has(it.toolUseId)) continue;
       if (it.toolName === "AskUserQuestion" && (it.status !== "allowed" || it.input.answers)) questions.add(it.toolUseId);
-      else if (it.status !== "pending") permissions.set(it.toolUseId, it.status);
+      else permissions.set(it.toolUseId, it.status);
     }
     for (const it of items) {
       if (isOpenQuestion(it)) continue; // see Prompt
-      if (it.kind === "permission" && it.toolUseId && permissions.has(it.toolUseId)) continue;
+      if (it.kind === "permission" && it.status !== "pending" && it.toolUseId && permissions.has(it.toolUseId)) continue;
       if (it.kind === "tool" && questions.has(it.id)) continue;
       const parent = "parent" in it ? it.parent : null;
       if (parent && toolIds.has(parent)) {

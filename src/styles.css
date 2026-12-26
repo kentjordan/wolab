@@ -2981,6 +2981,11 @@ button.diffstat:hover:not(:disabled) {
   padding: 8px 12px 10px;
 }
 
+.tool-waiting {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* The shades of Claude's questions */
 :root {
   --ask-hue: 46;

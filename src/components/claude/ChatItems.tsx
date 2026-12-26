@@ -72,7 +72,7 @@ export const ChatItemView = memo(function ChatItemView({
 }: {
   item: ChatItem;
   childItems?: ChatItem[];
-  /** Status of the answered permission prompt for this tool call, if any. */
+  /** Status of the permission prompt for this tool call, if any. */
   permission?: string;
 }) {
   switch (item.kind) {
@@ -206,6 +206,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
   const elapsed = (item.endedAt ?? now) - item.startedAt;
   // Claude Code reports what the user declined as an error, but nothing failed.
   const declined = permission === "denied";
+  const waiting = permission === "pending";
   const failed = item.status === "error" && !declined;
   const showOpen = open ?? failed;
   // The diff of an edit says it all, unless the edit failed.
@@ -272,13 +273,15 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
             <span className="add">+{stat.add}</span> <span className="del">−{stat.del}</span>
           </button>
         )}
-        {permission && (
+        {permission && !waiting && (
           <span className={`perm-badge ${permission}`} title="Your answer to the permission prompt">
             {permission === "always" ? "always allowed" : permission === "allowed" ? "approved" : declined && item.name === "ExitPlanMode" ? "sent back" : permission}
           </span>
         )}
         <span className="tool-status">
-          {running ? (
+          {waiting ? (
+            <span className="tool-waiting">Waiting for you</span>
+          ) : running ? (
             <>
               <LoaderCircle size={12} className="spin" />
               {elapsed > 1500 && <span className="tool-time">{formatDuration(elapsed)}</span>}
