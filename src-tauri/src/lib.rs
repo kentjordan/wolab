@@ -278,7 +278,6 @@ pub fn run() {
             fs_ops::rename_path,
             fs_ops::delete_path,
             fs_ops::list_project_files,
-            fs_ops::list_notebooks,
             fs_ops::read_file_range,
             fs_ops::convert_document,
             agents::agent_that_changed,

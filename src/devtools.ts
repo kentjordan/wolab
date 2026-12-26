@@ -5,7 +5,6 @@ import * as editor from "./state/editor";
 import * as editorView from "./state/editorView";
 import * as jupyter from "./state/jupyter";
 import * as jupyterServer from "./state/jupyterServer";
-import * as notebooks from "./state/notebooks";
 import * as pythonSetup from "./state/pythonSetup";
 import * as marimo from "./state/marimo";
 import * as notebook from "./state/notebook";
@@ -26,7 +25,6 @@ export function installDevHooks() {
     editorView,
     jupyter,
     jupyterServer,
-    notebooks,
     pythonSetup,
     marimo,
     notebook,

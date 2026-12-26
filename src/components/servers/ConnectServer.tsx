@@ -82,7 +82,7 @@ function ConnectServer() {
             </button>
           </div>
         </form>
-        {error && <pre className="nbp-error">{error}</pre>}
+        {error && <pre className="server-error">{error}</pre>}
         <div className="connect-hint">Paste the address the server printed when it started, with its token. This project remembers the address, not the token.</div>
 
         <div className="connect-found-head">
@@ -102,8 +102,8 @@ function ConnectServer() {
               <span className="connect-server-action">{busy === s.url ? <LoaderCircle size={13} className="spin" /> : s.url === current ? "Connected" : "Connect"}</span>
             </button>
           ))}
-          {servers?.length === 0 && <div className="nbp-hint">No other Jupyter server is running.</div>}
-          {!servers && <div className="nbp-hint">Searching…</div>}
+          {servers?.length === 0 && <div className="server-hint">No other Jupyter server is running.</div>}
+          {!servers && <div className="server-hint">Searching…</div>}
         </div>
       </div>
     </div>

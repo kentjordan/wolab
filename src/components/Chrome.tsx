@@ -6,7 +6,7 @@ import { languageForPath } from "../lib/fileKinds";
 import { awaitedInput, claudeStore, conversationsStore } from "../state/claude";
 import { editorStore } from "../state/editor";
 import { jupyterServerStore } from "../state/jupyterServer";
-import { marimoStore } from "../state/marimo";
+import { marimoServerStatus, marimoStore } from "../state/marimo";
 import { projectStore, refreshEnv } from "../state/project";
 import { openContextMenu, setDashboard, setTheme, togglePanel, toggleSideView, uiStore } from "../state/ui";
 import { pickAndOpenProject } from "../state/workspace";
@@ -94,7 +94,7 @@ export function ActivityBar() {
           <button className="activity-btn" title="Go to file ⌘P" aria-label="Go to file" onClick={() => openQuickOpen()}>
             <Search size={18} />
           </button>
-          <NotebooksButton on={panels.explorer && sideView === "notebooks"} />
+          <ServersButton on={panels.explorer && sideView === "servers"} />
           <button className={`activity-btn${panels.terminal ? " on" : ""}`} title="Terminal ⌘J" aria-label="Terminal" onClick={() => togglePanel("terminal")}>
             <SquareTerminal size={18} />
           </button>
@@ -108,19 +108,19 @@ export function ActivityBar() {
   );
 }
 
-/** Opens the notebooks and their servers; a dot shows when a server is running,
- *  starting or failed. */
-function NotebooksButton({ on }: { on: boolean }) {
+/** Opens the notebook servers. While they are closed, a dot shows when one is
+ *  running, starting or failed. */
+function ServersButton({ on }: { on: boolean }) {
   const jupyter = useStore(jupyterServerStore, (s) => s.status);
-  const marimo = useStore(marimoStore, (s) => (s.status === "stopped" && s.error ? "error" : s.status));
+  const marimo = useStore(marimoStore, marimoServerStatus);
   const states = [jupyter, marimo];
   const dot = states.includes("error") ? "error" : states.includes("starting") ? "starting" : states.includes("running") ? "running" : null;
   const running = [jupyter === "running" && "Jupyter", marimo === "running" && "marimo"].filter(Boolean).join(" and ");
-  const title = `Notebooks${dot === "error" ? " (a server is not running)" : dot === "starting" ? " (starting a server)" : running ? ` (${running} running)` : ""}`;
+  const title = `Notebook servers${dot === "error" ? " (a server is not running)" : dot === "starting" ? " (starting a server)" : running ? ` (${running} running)` : ""}`;
   return (
-    <button className={`activity-btn${on ? " on" : ""}`} title={title} aria-label="Notebooks" onClick={() => toggleSideView("notebooks")}>
+    <button className={`activity-btn${on ? " on" : ""}`} title={title} aria-label="Notebook servers" onClick={() => toggleSideView("servers")}>
       <NotebookText size={18} />
-      {dot && <span className={`status-dot activity-dot ${dot}`} />}
+      {dot && !on && <span className={`status-dot activity-dot ${dot}`} />}
     </button>
   );
 }

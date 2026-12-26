@@ -16,7 +16,7 @@ import { ClaudePanel } from "./claude/ClaudePanel";
 import { Guard } from "./common/Guard";
 import { EditorArea } from "./editor/EditorArea";
 import { Explorer } from "./explorer/Explorer";
-import { NotebooksPanel } from "./notebooks/NotebooksPanel";
+import { ServersPanel } from "./servers/ServersPanel";
 import { TerminalPanel } from "./terminal/TerminalPanel";
 
 function usePersistentNode(className: string) {
@@ -86,8 +86,8 @@ export function Workbench() {
               onResize={(s) => rememberPaneSize("explorer", s.inPixels)}
             >
               <Card name="explorer">
-                <Guard what={sideView === "notebooks" ? "The Notebooks panel" : "The list of files"} retryOn={sideView}>
-                  {sideView === "notebooks" ? <NotebooksPanel /> : <Explorer />}
+                <Guard what={sideView === "servers" ? "The Servers panel" : "The list of files"} retryOn={sideView}>
+                  {sideView === "servers" ? <ServersPanel /> : <Explorer />}
                 </Guard>
               </Card>
             </Panel>

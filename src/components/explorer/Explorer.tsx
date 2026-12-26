@@ -317,7 +317,7 @@ const TreeNode = memo(function TreeNode({ entry, depth }: { entry: DirEntry; dep
   );
 });
 
-export function InlineInput({ initial, placeholder, onCommit }: { initial: string; placeholder?: string; onCommit: (v: string) => void }) {
+function InlineInput({ initial, placeholder, onCommit }: { initial: string; placeholder?: string; onCommit: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   useEffect(() => {

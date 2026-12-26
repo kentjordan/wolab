@@ -60,12 +60,6 @@ export interface MarimoNotebook {
   runtime: "starting" | "ready" | "stopping" | "ended" | null;
 }
 
-/** A notebook file of the project. */
-export interface NotebookFile {
-  path: string;
-  kind: "jupyter" | "marimo";
-}
-
 export interface MarimoInfo {
   url: string;
   port: number;
@@ -184,7 +178,6 @@ export const ipc = {
   renamePath: (from: string, to: string) => invoke<void>("rename_path", { from, to }),
   deletePath: (path: string, permanent = false) => invoke<void>("delete_path", { path, permanent }),
   listProjectFiles: () => invoke<string[]>("list_project_files"),
-  listNotebooks: () => invoke<NotebookFile[]>("list_notebooks"),
   /** Raw bytes of part of a file (max 8 MB per call). */
   readFileRange: (path: string, offset: number, length: number) =>
     invoke<ArrayBuffer>("read_file_range", { path, offset, length }),

@@ -21,7 +21,7 @@ interface Command {
 const COMMANDS: Command[] = [
   { label: "Toggle Side Panel", run: () => togglePanel("explorer") },
   { label: "Show Files", run: () => showSideView("explorer") },
-  { label: "Show Notebooks and Servers", run: () => showSideView("notebooks") },
+  { label: "Show Servers", run: () => showSideView("servers") },
   { label: "Toggle Claude Code", run: () => togglePanel("claude") },
   { label: "Toggle Terminal", run: () => togglePanel("terminal") },
   { label: "New Terminal", run: () => newTerminal() },

@@ -5,7 +5,9 @@ import { createStore, storage } from "../lib/store";
 export type Theme = "dark" | "light";
 /** "explorer" is the side panel, which shows one of the side views. */
 export type PanelId = "explorer" | "claude" | "terminal";
-export type SideView = "explorer" | "notebooks";
+export type SideView = "explorer" | "servers";
+/** A tab of the Servers panel. */
+export type ServerKind = "jupyter" | "marimo";
 /** Where the Claude Code panel lives. */
 export type ClaudeDock = "left" | "right" | "top" | "bottom" | "floating";
 
@@ -92,6 +94,7 @@ interface UiState {
   diff: DiffRequest | null;
   panels: Record<PanelId, boolean>;
   sideView: SideView;
+  server: ServerKind;
   toasts: Toast[];
   dialog: DialogRequest | null;
   contextMenu: ContextMenuState | null;
@@ -116,6 +119,7 @@ export const uiStore = createStore<UiState>({
   diff: null,
   panels: savedPanels,
   sideView: storage.get<SideView>("an.sideView", "explorer"),
+  server: storage.get<ServerKind>("an.server", "jupyter"),
   toasts: [],
   dialog: null,
   contextMenu: null,
@@ -184,7 +188,7 @@ export function togglePanel(id: PanelId) {
   setPanel(id, !uiStore.get().panels[id]);
 }
 
-/** Show the files or the notebooks in the side panel. */
+/** Show the files or the servers in the side panel. */
 export function showSideView(sideView: SideView) {
   if (uiStore.get().sideView !== sideView) {
     storage.set("an.sideView", sideView);
@@ -198,6 +202,16 @@ export function toggleSideView(view: SideView) {
   const { panels, sideView } = uiStore.get();
   if (panels.explorer && sideView === view) setPanel("explorer", false);
   else showSideView(view);
+}
+
+export function selectServer(server: ServerKind) {
+  storage.set("an.server", server);
+  uiStore.set({ server });
+}
+
+export function showServer(server: ServerKind) {
+  selectServer(server);
+  showSideView("servers");
 }
 
 /** How a project opens: its files on the left, Claude Code on the right. */

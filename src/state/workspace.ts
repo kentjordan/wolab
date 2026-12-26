@@ -43,7 +43,7 @@ import { closeAllNotebookSessions, flushAllNotebooks, marimoOnDiskChange } from 
 import { closeAllJupyterSessions, flushAllJupyter, jupyterOnDiskChange, jupyterOnPathRenamed } from "./jupyter";
 import { loadJupyterServer } from "./jupyterServer";
 import { vizOnPathRenamed, vizStore } from "./viz";
-import { confirmDialog, notify, resetLayout, setDashboard, setPanel, showSideView, uiStore } from "./ui";
+import { confirmDialog, notify, resetLayout, setDashboard, setPanel, showSideView } from "./ui";
 
 let opening = false;
 
@@ -238,10 +238,7 @@ export function startNewEntry(mode: "new-file" | "new-folder" | "new-notebook" |
   const root = projectStore.get().root;
   if (!root) return;
   const target = dir ?? root;
-  // Notebooks can be named in the Notebooks panel; everything else in the file tree.
-  const { panels, sideView } = uiStore.get();
-  const inPanel = !dir && (mode === "new-notebook" || mode === "new-jupyter") && sideView === "notebooks" && panels.explorer;
-  if (!inPanel) showSideView("explorer");
+  showSideView("explorer");
   void toggleDir(target, true);
   setInlineEdit({ mode, dir: target });
 }

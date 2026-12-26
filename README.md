@@ -77,7 +77,7 @@ src/                          React frontend
     explorer/                 project tree (create/rename/move/delete, dirty + agent badges)
     editor/                   Monaco code editor, tabs, conflict bar, diff view
     notebook/                 notebook view for marimo (.py) and Jupyter (.ipynb)
-    notebooks/                Notebooks panel: servers, kernels, connecting to a Jupyter server
+    servers/                  Servers panel: Jupyter and marimo, connecting to another Jupyter server
     viz/                      sandboxed chart renderer, in-app visualization windows
     preview/                  file preview registry + viewers (data, documents, images, media, code)
     claude/                   Claude panel (chat, approvals, questions, plans, sign-in), dashboard

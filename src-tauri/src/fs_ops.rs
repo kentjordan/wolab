@@ -377,56 +377,6 @@ pub async fn list_project_files(state: State<'_, AppState>) -> Result<Vec<String
     .map_err(|e| e.to_string())
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NotebookFile {
-    path: String,
-    /// "jupyter" or "marimo".
-    kind: &'static str,
-}
-
-/// The project's notebooks: `.ipynb` files, and Python files that build a
-/// `marimo.App`.
-#[tauri::command]
-pub async fn list_notebooks(state: State<'_, AppState>) -> Result<Vec<NotebookFile>, String> {
-    let root = state.project_root().ok_or("No project is open")?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut out: Vec<NotebookFile> = project_files(&root)
-            .filter_map(|p| {
-                let kind = match p.extension()?.to_str()? {
-                    "ipynb" => "jupyter",
-                    "py" if is_marimo_notebook(&p) => "marimo",
-                    _ => return None,
-                };
-                Some(NotebookFile {
-                    path: p.to_string_lossy().into_owned(),
-                    kind,
-                })
-            })
-            .take(2_000)
-            .collect();
-        out.sort_by_cached_key(|n| n.path.to_lowercase());
-        out
-    })
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// The app object is created at the top of a marimo notebook, so its head is
-/// enough to tell (see also `isMarimoSource` in the UI).
-fn is_marimo_notebook(path: &Path) -> bool {
-    let mut head = Vec::with_capacity(64 * 1024);
-    let read = fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_end(&mut head));
-    if read.is_err() {
-        return false;
-    }
-    let head = String::from_utf8_lossy(&head);
-    head.contains("marimo.App(")
-        && head
-            .lines()
-            .any(|l| l.trim_start().starts_with("import marimo"))
-}
-
 /// Raw bytes of a slice of a file (for large text/log previews).
 /// Returned as an ArrayBuffer to the frontend; `length` is capped at 8 MB.
 #[tauri::command]

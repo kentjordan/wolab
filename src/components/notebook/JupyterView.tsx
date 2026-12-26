@@ -15,7 +15,7 @@ import { setView } from "../../state/editor";
 import { revealNotebookCell } from "../../state/notebookNav";
 import { projectStore } from "../../state/project";
 import { installError, isInstalling, pythonSetupStore } from "../../state/pythonSetup";
-import { openContextMenu, showSideView } from "../../state/ui";
+import { openContextMenu, showServer } from "../../state/ui";
 import { addCell } from "../claude/addLines";
 import { Guard } from "../common/Guard";
 import { Markdown } from "../common/Markdown";
@@ -236,7 +236,7 @@ function KernelButton({ session, state, info }: { session: JupyterSession; state
       { label: "Shut Down Kernel", disabled: !alive, action: () => void session.shutdownKernel() },
       { separator: true, label: "" },
       { label: "Open in JupyterLab", action: () => void openJupyterLab(session.path) },
-      { label: "Jupyter Server…", action: () => showSideView("notebooks") },
+      { label: "Jupyter Server…", action: () => showServer("jupyter") },
     ]);
 
   return (
@@ -322,7 +322,7 @@ function KernelBanner({ session }: { session: JupyterSession }) {
         kind="error"
         actions={
           <>
-            <button className="btn small ghost" onClick={() => showSideView("notebooks")}>
+            <button className="btn small ghost" onClick={() => showServer("jupyter")}>
               Jupyter server
             </button>
             <button className="btn small" onClick={() => void session.restart()}>

@@ -13,7 +13,7 @@ import { busyConversations, closeSignIn, loadClaudeInfo } from "./state/claude";
 import { ActivityBar, StatusBar, TitleBar } from "./components/Chrome";
 import { Dashboard } from "./components/claude/Dashboard";
 import { SignInDialog } from "./components/claude/SignIn";
-import { ConnectServerDialog } from "./components/notebooks/ConnectServer";
+import { ConnectServerDialog } from "./components/servers/ConnectServer";
 import { focusComposer } from "./components/claude/focus";
 import { NewProjectDialog, Welcome } from "./components/Welcome";
 import { jupyterHasPendingSaves } from "./state/jupyter";
