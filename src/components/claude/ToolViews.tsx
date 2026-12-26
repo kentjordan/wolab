@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { countLines, todosFrom, type Todo, type ToolInput } from "../../lib/claudeTools";
+import { diffPassage, type DiffOp } from "../../lib/lineDiff";
 import { formatShell, HighlightedCode, languageForFile, useColorizedLines } from "../common/Code";
 import { Markdown } from "../common/Markdown";
 import { CircleCheck, CircleDashed, LoaderCircle } from "../icons";
@@ -34,21 +35,38 @@ function str(v: unknown) {
   return typeof v === "string" ? v : "";
 }
 
-/** One side of an edit, highlighted, with diff markers. */
-function DiffSide({ text, kind, language }: { text: string; kind: "add" | "del"; language: string | null }) {
-  const html = useColorizedLines(text, language);
-  const lines = text.split("\n").slice(0, Math.max(1, countLines(text)));
+const DIFF_SIGN: Record<DiffOp["type"], string> = { add: "+", del: "−", equal: " " };
+
+/** What a passage was and becomes, highlighted, with diff markers. */
+function DiffHunk({ before = "", after, language }: { before?: string; after: string; language: string | null }) {
+  const lines = useMemo(() => diffPassage(before, after), [before, after]);
+  const old = useColorizedLines(before, language);
+  const html = useColorizedLines(after, language);
+  let oldLine = 0;
+  let line = 0;
   return (
-    <>
-      {lines.map((l, i) => (
-        <div key={i} className={`diff-line ${kind}`}>
-          <span className="hl-ln">{i + 1}</span>
-          <span className="diff-sign">{kind === "add" ? "+" : "−"}</span>
-          {html?.[i] !== undefined ? <span dangerouslySetInnerHTML={{ __html: html[i] || " " }} /> : l || " "}
-        </div>
-      ))}
-    </>
+    <div className="diff-hunk">
+      {lines.map(({ type, text }, i) => {
+        const at = type === "del" ? oldLine : line;
+        if (type !== "add") oldLine++;
+        if (type !== "del") line++;
+        const colored = (type === "del" ? old : html)?.[at];
+        return (
+          <div key={i} className={`diff-line ${type}`}>
+            <span className="hl-ln">{at + 1}</span>
+            <span className="diff-sign">{DIFF_SIGN[type]}</span>
+            {colored !== undefined ? <span dangerouslySetInnerHTML={{ __html: colored || " " }} /> : text || " "}
+          </div>
+        );
+      })}
+    </div>
   );
+}
+
+type Passage = { old_string?: string; new_string?: string };
+
+function passagesOf(name: string, input: ToolInput): Passage[] {
+  return name === "MultiEdit" && Array.isArray(input.edits) ? (input.edits as Passage[]) : [input as Passage];
 }
 
 /** Highlighted diff preview for Edit/MultiEdit/Write inputs. */
@@ -60,20 +78,15 @@ export function EditDiff({ name, input }: { name: string; input: ToolInput }) {
     const total = countLines(content);
     return (
       <div className="diff-block">
-        <DiffSide text={content.split("\n").slice(0, 120).join("\n")} kind="add" language={language} />
+        <DiffHunk after={content.split("\n").slice(0, 120).join("\n")} language={language} />
         {total > 120 && <div className="diff-more">… {total - 120} more lines</div>}
       </div>
     );
   }
-  const edits: { old_string?: string; new_string?: string }[] =
-    name === "MultiEdit" && Array.isArray(input.edits) ? (input.edits as { old_string?: string; new_string?: string }[]) : [input as { old_string?: string; new_string?: string }];
   return (
     <div className="diff-block">
-      {edits.map((e, idx) => (
-        <div key={idx} className="diff-hunk">
-          {str(e.old_string) && <DiffSide text={str(e.old_string)} kind="del" language={language} />}
-          <DiffSide text={str(e.new_string)} kind="add" language={language} />
-        </div>
+      {passagesOf(name, input).map((e, i) => (
+        <DiffHunk key={i} before={str(e.old_string)} after={str(e.new_string)} language={language} />
       ))}
     </div>
   );
@@ -81,18 +94,11 @@ export function EditDiff({ name, input }: { name: string; input: ToolInput }) {
 
 export function diffStat(name: string, input: ToolInput): { add: number; del: number } | null {
   if (name === "Write") return { add: countLines(str(input.content)), del: 0 };
-  if (name === "Edit") return { add: countLines(str(input.new_string)), del: countLines(str(input.old_string)) };
   if (name === "NotebookEdit" && input.edit_mode !== "delete") return { add: countLines(str(input.new_source)), del: 0 };
-  if (name === "MultiEdit" && Array.isArray(input.edits)) {
-    let add = 0;
-    let del = 0;
-    for (const e of input.edits as { old_string?: string; new_string?: string }[]) {
-      add += countLines(str(e.new_string));
-      del += countLines(str(e.old_string));
-    }
-    return { add, del };
-  }
-  return null;
+  if (name !== "Edit" && name !== "MultiEdit") return null;
+  const lines = passagesOf(name, input).flatMap((e) => diffPassage(str(e.old_string), str(e.new_string)));
+  const count = (type: DiffOp["type"]) => lines.filter((l) => l.type === type).length;
+  return { add: count("add"), del: count("del") };
 }
 
 export function TodoList({ todos }: { todos: Todo[] }) {

@@ -1,4 +1,4 @@
-import { memo, useContext, useState } from "react";
+import { memo, useContext, useMemo, useState } from "react";
 import { EDIT_TOOLS, readableResult, toolTarget, toolVerb } from "../../lib/claudeTools";
 import { basename, dirname, extname } from "../../lib/paths";
 import { useStore } from "../../lib/store";
@@ -204,7 +204,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
   const running = item.status === "running" || item.status === "streaming";
   const now = useNow(running);
   const target = toolTarget(item.name, item.input, rel);
-  const stat = diffStat(item.name, item.input);
+  const stat = useMemo(() => diffStat(item.name, item.input), [item.name, item.input]);
   const filePath = FILE_INPUT_TOOLS.has(item.name) ? String(item.input.file_path ?? item.input.notebook_path ?? "") : "";
   const isRead = item.name === "Read" && !!filePath;
   const folder = dirname(target);

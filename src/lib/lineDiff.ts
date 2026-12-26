@@ -1,13 +1,21 @@
-// Line-level diff (LCS) for showing what an external edit changed in a cell.
+// Line-level diff (LCS) for showing what an edit changes.
 
 export type DiffOp = { type: "equal" | "add" | "del"; text: string };
 
 export function diffLines(oldText: string, newText: string): DiffOp[] {
-  const a = oldText.split("\n");
-  const b = newText.split("\n");
+  return diff(oldText.split("\n"), newText.split("\n"));
+}
+
+/** The same for a passage that Claude replaces: a line break at its end is no line of its own. */
+export function diffPassage(oldText: string, newText: string): DiffOp[] {
+  const lines = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
+  return diff(lines(oldText), lines(newText));
+}
+
+function diff(a: string[], b: string[]): DiffOp[] {
   const n = a.length;
   const m = b.length;
-  // Guard against pathological sizes; cells are small in practice.
+  // Guard against pathological sizes; edits are small in practice.
   if (n * m > 4_000_000) {
     return [...a.map((text) => ({ type: "del" as const, text })), ...b.map((text) => ({ type: "add" as const, text }))];
   }
