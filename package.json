@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "dmg": "sh scripts/dmg.sh",
-    "lock:sidecars": "for f in src-tauri/resources/*.py; do uv lock --script \"$f\" --upgrade; done"
+    "lock:sidecars": "for f in src-tauri/resources/*.py; do uv lock --script \"$f\" --upgrade && uv sync --script \"$f\" --frozen --dry-run --no-build --python 3.13 --python-platform aarch64-apple-darwin || exit 1; done"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.4.0",

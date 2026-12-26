@@ -12,6 +12,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::{env, process};
 
+/// The Python of all sidecars, whichever one the user picks for their projects.
+pub const PYTHON: &str = "3.13";
+
 pub struct Sidecar {
     pub file: &'static str,
     pub source: &'static str,
@@ -61,10 +64,21 @@ pub fn uv() -> Option<PathBuf> {
         .or_else(|| env::which("uv"))
 }
 
+/// How uv runs a script: with its locked dependencies, and with a Python
+/// of uv's own, so that it doesn't matter what is installed.
+const SCRIPT: [&str; 5] = [
+    "--managed-python",
+    "--python",
+    PYTHON,
+    "--frozen",
+    "--script",
+];
+
 /// `uv run` for an installed sidecar script, with its locked dependencies.
 pub fn uv_run(uv: &Path, script: &Path) -> Command {
     let mut cmd = process::command(uv);
-    cmd.args(["run", "--no-project", "--frozen", "--script"])
+    cmd.args(["run", "--no-project"])
+        .args(SCRIPT)
         .arg(script)
         .env("PYTHONUNBUFFERED", "1")
         // The sidecar has its own environment, not the project's or the app's.

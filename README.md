@@ -37,7 +37,8 @@ because macOS stores a web view's data per app.
 
 - **Python helpers.** `src-tauri/resources/*.py` are compiled into the app. Each has a
   lock file, so starting one never looks for new releases. `npm run lock:sidecars`
-  updates them (and with them the Claude Code version); rebuild afterwards.
+  updates them (and with them the Claude Code version) and checks that nothing has to be
+  compiled on the user's Mac; rebuild afterwards.
 - **uv.** `scripts/uv.sh` downloads the version that goes into the app when it is bundled.
 - **Icon.** The source is `public/wolab.svg`. Export it as a 1024 px PNG and run
   `npx tauri icon <file>.png`.
