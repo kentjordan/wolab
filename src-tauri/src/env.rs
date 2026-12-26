@@ -76,7 +76,8 @@ pub fn which(name: &str) -> Option<PathBuf> {
     let sep = if cfg!(windows) { ';' } else { ':' };
     for dir in search_path().split(sep).filter(|d| !d.is_empty()) {
         let candidate = Path::new(dir).join(name);
-        if is_executable(&candidate) {
+        let placeholder = !*DEVELOPER_TOOLS && candidate == Path::new("/usr/bin/python3");
+        if is_executable(&candidate) && !placeholder {
             return Some(candidate);
         }
         if cfg!(windows) {
@@ -87,6 +88,26 @@ pub fn which(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Whether Apple's developer tools are there. Every Mac has a `/usr/bin/python3`, a
+/// `/usr/bin/git` and so on, but without the tools they are placeholders: they only
+/// open a window that offers to install them.
+static DEVELOPER_TOOLS: LazyLock<bool> = LazyLock::new(|| {
+    !cfg!(target_os = "macos")
+        || Command::new("/usr/bin/xcode-select")
+            .arg("-p")
+            .output()
+            .is_ok_and(|o| o.status.success())
+});
+
+/// The search path for uv when it installs something. With a new Python it calls
+/// `install_name_tool`, which must not be a placeholder.
+pub fn install_path() -> String {
+    let dirs = search_path().split(':');
+    dirs.filter(|dir| *DEVELOPER_TOOLS || *dir != "/usr/bin")
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// Where the app keeps uv. A development build has none and uses the one on PATH.

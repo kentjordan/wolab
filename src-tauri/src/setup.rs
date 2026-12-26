@@ -128,6 +128,7 @@ fn run_streaming(
     let mut cmd = process::command(program);
     cmd.args(args)
         .current_dir(cwd)
+        .env("PATH", env::install_path())
         .env_remove("VIRTUAL_ENV")
         .env_remove("UV_PROJECT_ENVIRONMENT")
         .env_remove("PYTHONHOME")
