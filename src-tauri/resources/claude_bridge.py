@@ -13,7 +13,7 @@ stdin (IDE -> bridge)
     {"type": "user", "id": "<uuid>", "context": "...", "text": "...", "pictures": [{"path": "...", "source": "..."}, ...]}
     {"type": "withdraw", "id": "<uuid>", "request_id": "..."}    (a message Claude has not taken up yet)
     {"type": "permission_response", "id": "...", "behavior": "allow"|"deny",
-     "always": bool, "updated_input": {...}, "message": "..."}
+     "always": bool|"session", "updated_input": {...}, "message": "..."}
     {"type": "interrupt", "request_id": "..."}
     {"type": "set_permission_mode", "mode": "...", "request_id": "..."}
     {"type": "set_model", "model": "..."|null, "request_id": "..."}
@@ -374,9 +374,13 @@ async def main() -> None:
         finally:
             pending.pop(request_id, None)
         if response.get("behavior") == "allow":
+            always = response.get("always")
+            updates = list(ctx.suggestions) if always else []
+            if always == "session":  # Claude Code often suggests to keep them in the project's settings
+                updates = [dataclasses.replace(update, destination="session") for update in updates]
             return PermissionResultAllow(
                 updated_input=response.get("updated_input") or tool_input,
-                updated_permissions=list(ctx.suggestions) if response.get("always") and ctx.suggestions else None,
+                updated_permissions=updates or None,
             )
         return PermissionResultDeny(
             message=response.get("message") or "The user denied this action.",

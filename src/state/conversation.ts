@@ -44,7 +44,7 @@ export type ChatItem =
       input: ToolInput;
       suggestions: unknown[];
       description?: string;
-      status: "pending" | "allowed" | "always" | "denied" | "cancelled";
+      status: "pending" | "allowed" | "session" | "always" | "denied" | "cancelled";
     }
   | {
       kind: "notice";
@@ -59,6 +59,11 @@ export type ChatItem =
   | { kind: "result"; id: string; ok: boolean; subtype: string; durationMs: number; costUsd: number; turns: number };
 
 export type PermissionItem = Extract<ChatItem, { kind: "permission" }>;
+
+/** An answer to a request: just this once, until the session ends, or as Claude Code suggests. */
+export type Decision = "allow" | "session" | "always" | "deny";
+
+const ANSWERED = { allow: "allowed", session: "session", always: "always", deny: "denied" } as const;
 
 export type Phase = "idle" | "starting" | "working";
 
@@ -738,7 +743,7 @@ export class Conversation {
     }
   }
 
-  respond(id: string, decision: "allow" | "always" | "deny", opts: { updatedInput?: ToolInput; message?: string } = {}) {
+  respond(id: string, decision: Decision, opts: { updatedInput?: ToolInput; message?: string } = {}) {
     const item = this.items[this.findIndex(id)];
     const { procId } = this.state;
     if (!item || item.kind !== "permission" || item.status !== "pending" || !procId) return;
@@ -746,14 +751,14 @@ export class Conversation {
       type: "permission_response",
       id,
       behavior: decision === "deny" ? "deny" : "allow",
-      always: decision === "always",
+      always: decision === "session" ? "session" : decision === "always",
       updated_input: decision === "deny" ? undefined : (opts.updatedInput ?? item.input),
       message: decision === "deny" ? opts.message || "The user denied this action." : undefined,
     });
     this.lastEventAt = this.at = Date.now();
     this.update<"permission">(id, (it) => ({
       ...it,
-      status: decision === "allow" ? "allowed" : decision === "always" ? "always" : "denied",
+      status: ANSWERED[decision],
       input: decision === "deny" ? it.input : (opts.updatedInput ?? it.input), // keeps the answers to questions
     }));
     const runs = decision !== "deny" && !INTERACTIVE_TOOLS.has(item.toolName);

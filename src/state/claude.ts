@@ -22,6 +22,7 @@ import {
   type ConversationSettings,
   type ConversationState,
   type ConversationStatus,
+  type Decision,
   type PermissionItem,
   type PermissionMode,
   type QueuedMessage,
@@ -49,7 +50,7 @@ import { flushAllNotebooks, peekNotebookSession } from "./notebook";
 import { projectStore } from "./project";
 import { confirmDialog, notify, setDashboard, setPanel, uiStore } from "./ui";
 
-export { awaitedInput, conversationStatus, isOpenQuestion, isOpenRead, type ChatItem, type ConversationStatus, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
+export { awaitedInput, conversationStatus, isOpenQuestion, isOpenRead, type ChatItem, type ConversationStatus, type Decision, type PermissionItem, type PermissionMode, type Phase } from "./conversation";
 export { historyStore, listAllEntries, type ConversationEntry } from "./conversationHistory";
 
 interface ClaudeState extends ConversationState {
@@ -474,7 +475,7 @@ export async function removeQueued(message: QueuedMessage) {
 
 export function respondPermission(
   id: string,
-  decision: "allow" | "always" | "deny",
+  decision: Decision,
   opts: { updatedInput?: ToolInput; message?: string } = {},
   conversationId?: string | null,
 ) {

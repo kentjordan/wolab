@@ -15,8 +15,8 @@ import type { useRespond } from "./scope";
 
 type DiffDoc = Extract<ReviewDoc, { kind: "diff" }>;
 
-const PLAN_STATUS = { pending: "Needs approval", allowed: "Approved", always: "Approved", denied: "Revising", cancelled: "Cancelled" };
-const DIFF_STATUS = { pending: "Needs approval", allowed: "Allowed", always: "Allowed", denied: "Denied", cancelled: "Cancelled" };
+const PLAN_STATUS = { pending: "Needs approval", allowed: "Approved", session: "Approved", always: "Approved", denied: "Revising", cancelled: "Cancelled" };
+const DIFF_STATUS = { pending: "Needs approval", allowed: "Allowed", session: "Allowed", always: "Allowed", denied: "Denied", cancelled: "Cancelled" };
 
 export function ReviewTab({ doc }: { doc: ReviewDoc }) {
   const root = useStore(projectStore, (s) => s.root) ?? "";

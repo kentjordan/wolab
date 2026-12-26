@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { alwaysLabel, foldersToRead } from "../../lib/claudeTools";
 import { basename, dirname } from "../../lib/paths";
-import type { PermissionItem } from "../../state/claude";
+import type { Decision, PermissionItem } from "../../state/claude";
 import { Check, Folder, X } from "../icons";
 import { focusComposer, mayTakeFocus } from "./focus";
 import { useRel, useRespond } from "./scope";
@@ -45,10 +45,15 @@ export function ReadRequest({ requests, docked, named }: Props) {
     ? {
         label: `Allow the ${and(open.map(basename))} folder${open.length === 1 ? "" : "s"} this session`,
         text: `Claude reads anything in ${open.length === 1 ? "this folder" : "these folders"} without asking, until this session ends.`,
+        decision: "session" as const,
       }
-    : { label: requests.every((r) => alwaysLabel(r.suggestions)) ? alwaysLabel(requests.flatMap((r) => r.suggestions)) : null, text: "Claude does not ask about this again." };
+    : {
+        label: requests.every((r) => alwaysLabel(r.suggestions)) ? alwaysLabel(requests.flatMap((r) => r.suggestions)) : null,
+        text: "Claude does not ask about this again.",
+        decision: "always" as const,
+      };
 
-  const answer = (decision: "allow" | "always" | "deny") => {
+  const answer = (decision: Decision) => {
     // Another file may have joined just now. Nobody has read that yet.
     if (Date.now() - shownAt.current < 400) return;
     for (const r of requests) respond(r.id, decision);
@@ -83,7 +88,7 @@ export function ReadRequest({ requests, docked, named }: Props) {
           }
           onClick={() => answer("allow")}
         />
-        {always.label && <Choice icon={<Folder size={16} />} label={always.label} text={always.text} onClick={() => answer("always")} />}
+        {always.label && <Choice icon={<Folder size={16} />} label={always.label} text={always.text} onClick={() => answer(always.decision)} />}
         <Choice icon={<X size={16} />} label="Deny" text={`Claude does not read ${count === 1 ? "this file" : "these files"}.`} onClick={() => answer("deny")} />
       </div>
     </div>

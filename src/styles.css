@@ -2761,8 +2761,7 @@ button.diffstat:hover:not(:disabled) {
   color: var(--text-muted);
 }
 
-.perm-badge.allowed,
-.perm-badge.always {
+.perm-badge:is(.allowed, .session, .always) {
   color: var(--success);
 }
 
@@ -3239,8 +3238,7 @@ button.diffstat:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.perm-status.allowed,
-.perm-status.always {
+.perm-status:is(.allowed, .session, .always) {
   color: var(--success);
 }
 

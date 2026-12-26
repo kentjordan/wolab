@@ -195,6 +195,8 @@ function ThinkingView({ text, streaming }: { text: string; streaming: boolean })
   );
 }
 
+const PERMISSION_BADGE: Record<string, string> = { allowed: "approved", session: "allowed this session", always: "always allowed" };
+
 function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems?: ChatItem[]; permission?: string }) {
   const rel = useRel();
   const scope = useContext(ConversationScope);
@@ -281,7 +283,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
         )}
         {permission && !waiting && (
           <span className={`perm-badge ${permission}`} title="Your answer to the permission prompt">
-            {permission === "always" ? (isRead ? "allowed this session" : "always allowed") : permission === "allowed" ? "approved" : declined && item.name === "ExitPlanMode" ? "sent back" : permission}
+            {PERMISSION_BADGE[permission] ?? (declined && item.name === "ExitPlanMode" ? "sent back" : permission)}
           </span>
         )}
         <span className="tool-status">
@@ -364,6 +366,8 @@ function statusLabel(status: PermissionItem["status"]) {
   switch (status) {
     case "allowed":
       return "Allowed";
+    case "session":
+      return "Allowed this session";
     case "always":
       return "Always allowed";
     case "denied":
