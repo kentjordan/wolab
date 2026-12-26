@@ -15,7 +15,7 @@ import { openContextMenu } from "../state/ui";
 import { openProject, pickAndOpenProject } from "../state/workspace";
 import { TEMPLATE_ICON, shortPath } from "./NewProject";
 import { StartWindow } from "./StartWindow";
-import { Folder } from "./icons";
+import { Folder, LoaderCircle } from "./icons";
 
 export function Start() {
   return (
@@ -179,7 +179,14 @@ function ClaudeStatus() {
   if (!account) return <p />;
   return (
     <p title={account.email ?? undefined}>
-      Signed in to Claude Code <b>{planLabel(account)}</b> {signingOut ? "Signing out…" : canSignOut(account) && <button onClick={() => void signOut()}>Sign out</button>}
+      Signed in to Claude Code <b>{planLabel(account)}</b>{" "}
+      {signingOut ? (
+        <span className="start-busy">
+          <LoaderCircle size={12} className="spin" /> Signing out…
+        </span>
+      ) : (
+        canSignOut(account) && <button onClick={() => void signOut()}>Sign out</button>
+      )}
     </p>
   );
 }

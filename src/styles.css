@@ -4884,6 +4884,13 @@ fieldset:disabled .start-card:not(:has(:checked)) {
   text-decoration: underline;
 }
 
+.start-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 5px;
+}
+
 .start-foot progress {
   flex: 1;
   height: 6px;
