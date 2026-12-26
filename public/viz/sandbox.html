@@ -109,7 +109,8 @@
           Plotly.register({ moduleType: "apiMethod", name: "downloadImage", fn: savePicture });
           var fig = spec.figure || {};
           var layout = themedPlotlyLayout(fig.layout || {}, theme, fill);
-          var config = Object.assign({ responsive: true, displaylogo: false, scrollZoom: true }, fig.config || {});
+          // Sending a chart to Plotly's website can't work from here.
+          var config = Object.assign({ responsive: true, displaylogo: false, scrollZoom: true, showSendToCloud: false }, fig.config || {});
           var el = document.getElementById("plotly-root");
           if (!el || current !== "plotly") {
             root.innerHTML = '<div id="plotly-root"></div>';
