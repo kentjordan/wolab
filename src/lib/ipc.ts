@@ -115,6 +115,15 @@ export type SetupEvent =
   | { kind: "stepDone"; id: string }
   | { kind: "log"; line: string };
 
+/** "python", "claude", "jupyter" or "data". */
+export interface SetupStatus {
+  missing: string[];
+  /** The Python version for new projects. */
+  python: string;
+}
+
+export type InstallEvent = { kind: "start"; id: string } | { kind: "progress"; bytes: number } | { kind: "done"; id: string };
+
 export interface CreatedProject {
   root: string;
   /** The folder was created but its environment setup failed. */
@@ -144,6 +153,12 @@ export const ipc = {
   suggestProjectName: (parent: string, base: string) => invoke<string>("suggest_project_name", { parent, base }),
   createProject: (parent: string, name: string, template: ProjectTemplate, onEvent: Channel<SetupEvent>) =>
     invoke<CreatedProject>("create_project", { parent, name, template, onEvent }),
+  /** Which of the parts are missing that wolab downloads in the setup window. */
+  setupStatus: () => invoke<SetupStatus>("setup_status"),
+  setupInstall: (python: string, onEvent: Channel<InstallEvent>) => invoke<void>("setup_install", { python, onEvent }),
+  setupOpen: () => invoke<void>("setup_open"),
+  /** Close the setup window and go on in wolab's own window. */
+  setupClose: () => invoke<void>("setup_close"),
   /** Stop sessions/terminals left behind by a previous page load. */
   frontendReset: () => invoke<void>("frontend_reset"),
 

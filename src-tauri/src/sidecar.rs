@@ -2,8 +2,9 @@
 //! to the app data folder and run with `uv run --script`.
 //!
 //! Every script comes with a lock file holding the exact versions of its
-//! dependencies (`npm run lock:sidecars` updates them). A start therefore never
-//! waits for a new release to download, and works offline after the first use.
+//! dependencies (`npm run lock:sidecars` updates them). The setup window
+//! downloads them once. After that a start never waits for a download and works
+//! offline.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -44,6 +45,35 @@ impl Sidecar {
         write_if_changed(&script, self.source)?;
         Ok(script)
     }
+
+    /// The arguments with which uv installs the script's environment.
+    pub fn sync_args(&self, app: &AppHandle) -> Result<Vec<String>, String> {
+        let script = self.install(app)?.to_string_lossy().into_owned();
+        let args = ["sync"].into_iter().chain(SCRIPT).map(str::to_owned);
+        Ok(args.chain([script]).collect())
+    }
+
+    /// Whether everything is there that the script needs. What uv has in its cache
+    /// is installed on the way, which takes a moment and no internet.
+    pub fn is_ready(&self, app: &AppHandle, uv: &Path) -> bool {
+        self.sync_args(app)
+            .is_ok_and(|args| offline(uv, args.iter().map(String::as_str)))
+    }
+
+    /// `uv run` for the script.
+    pub fn command(&self, app: &AppHandle, uv: &Path) -> Result<Command, String> {
+        if !self.is_ready(app, uv) {
+            return Err("This part of wolab isn't installed yet. Choose “Setup…” in the wolab menu to install it.".into());
+        }
+        let mut cmd = process::command(uv);
+        cmd.args(["run", "--no-project"])
+            .args(SCRIPT)
+            .arg(self.install(app)?)
+            .env("PYTHONUNBUFFERED", "1")
+            // The sidecar has its own environment, not the project's or the app's.
+            .env_remove("VIRTUAL_ENV");
+        Ok(cmd)
+    }
 }
 
 fn write_if_changed(path: &Path, content: &str) -> Result<(), String> {
@@ -64,7 +94,7 @@ pub fn uv() -> Option<PathBuf> {
         .or_else(|| env::which("uv"))
 }
 
-/// How uv runs a script: with its locked dependencies, and with a Python
+/// How uv runs or installs a script: with its locked dependencies, and with a Python
 /// of uv's own, so that it doesn't matter what is installed.
 const SCRIPT: [&str; 5] = [
     "--managed-python",
@@ -74,14 +104,14 @@ const SCRIPT: [&str; 5] = [
     "--script",
 ];
 
-/// `uv run` for an installed sidecar script, with its locked dependencies.
-pub fn uv_run(uv: &Path, script: &Path) -> Command {
-    let mut cmd = process::command(uv);
-    cmd.args(["run", "--no-project"])
-        .args(SCRIPT)
-        .arg(script)
-        .env("PYTHONUNBUFFERED", "1")
-        // The sidecar has its own environment, not the project's or the app's.
-        .env_remove("VIRTUAL_ENV");
-    cmd
+/// Run uv without internet. Returns whether that worked.
+pub fn offline<'a>(uv: &Path, args: impl IntoIterator<Item = &'a str>) -> bool {
+    // Not `process::command`, which waits for the login shell when the app starts.
+    let mut cmd = Command::new(uv);
+    cmd.args(args)
+        .arg("--offline")
+        .env_remove("VIRTUAL_ENV")
+        // Whatever folder the app was started in doesn't matter.
+        .current_dir("/");
+    cmd.output().is_ok_and(|o| o.status.success())
 }

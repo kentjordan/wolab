@@ -12,6 +12,7 @@ mod process;
 mod pty;
 mod python;
 mod setup;
+mod setup_window;
 mod sidecar;
 mod templates;
 mod watcher;
@@ -21,7 +22,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 /// Shared backend state: the open project and every long-lived child process.
 #[derive(Default)]
@@ -33,6 +34,8 @@ pub struct AppState {
     pub marimo: marimo::MarimoManager,
     pub data: data::DataManager,
     pub jupyter: jupyter::JupyterManager,
+    /// The uv that the setup window is running.
+    pub setup: Mutex<Option<u32>>,
 }
 
 impl AppState {
@@ -186,11 +189,14 @@ fn quit_app(app: AppHandle) {
 #[cfg(target_os = "macos")]
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    let setup = MenuItemBuilder::with_id("setup", "Setup…").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Quit wolab")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
     let app_menu = SubmenuBuilder::new(app, "wolab")
         .about(None)
+        .separator()
+        .item(&setup)
         .separator()
         .services()
         .separator()
@@ -219,10 +225,14 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
         .items(&[&app_menu, &edit_menu, &window_menu])
         .build()?;
     app.set_menu(menu)?;
-    app.on_menu_event(|app, event| {
-        if event.id() == "quit" {
+    app.on_menu_event(|app, event| match event.id().as_ref() {
+        "setup" => setup_window::open(app, "setup"),
+        // Only wolab's own window has unsaved changes to ask about.
+        "quit" if app.get_webview_window("main").is_some() => {
             let _ = app.emit("quit-requested", ());
         }
+        "quit" => app.exit(0),
+        _ => {}
     });
     Ok(())
 }
@@ -245,9 +255,13 @@ pub fn run() {
                 let _ = std::fs::create_dir_all(&previews);
                 let _ = app.asset_protocol_scope().allow_directory(&previews, true);
             }
+            if let Ok(data) = app.path().app_data_dir() {
+                python::init(&data);
+            }
             #[cfg(unix)]
             signals::install(app.handle().clone());
             automation::start(app.handle());
+            setup_window::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -279,6 +293,10 @@ pub fn run() {
             python::project_python,
             python::format_python,
             setup::python_setup,
+            setup_window::setup_status,
+            setup_window::setup_install,
+            setup_window::setup_open,
+            setup_window::setup_close,
             marimo::marimo_start,
             marimo::marimo_stop,
             marimo::marimo_status,
@@ -305,9 +323,16 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app, event| match event {
+        RunEvent::Exit => {
+            setup_window::cancel(app);
             app.state::<AppState>().shutdown();
         }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Destroyed,
+            ..
+        } if label == "setup" => setup_window::cancel(app),
+        _ => {}
     });
 }

@@ -5,10 +5,11 @@ import { useStore } from "./lib/store";
 import { closeTab, editorStore, saveAll, saveFile, setActive } from "./state/editor";
 import { projectStore, setInlineEdit } from "./state/project";
 import { setDashboard, setPanel, togglePanel, uiStore } from "./state/ui";
+import { checkSetup } from "./state/setup";
 import { pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
 import { authStore } from "./state/auth";
 import { closeAllViz } from "./state/viz";
-import { busyConversations, closeSignIn } from "./state/claude";
+import { busyConversations, closeSignIn, loadClaudeInfo } from "./state/claude";
 import { ActivityBar, StatusBar, TitleBar } from "./components/Chrome";
 import { Dashboard } from "./components/claude/Dashboard";
 import { SignInDialog } from "./components/claude/SignIn";
@@ -36,6 +37,7 @@ export default function App() {
     void restoreLastProject();
   }, []);
 
+  useSetup();
   useGlobalShortcuts();
   useQuitGuard();
   useDropGuard();
@@ -160,6 +162,18 @@ function useDropGuard() {
       window.removeEventListener("dragover", ignore);
       window.removeEventListener("drop", ignore);
     };
+  }, []);
+}
+
+/** Notice what the setup window has installed. */
+function useSetup() {
+  useEffect(() => {
+    void checkSetup();
+    const unlisten = listen("setup-closed", () => {
+      void checkSetup();
+      void loadClaudeInfo();
+    });
+    return () => void unlisten.then((f) => f());
   }, []);
 }
 

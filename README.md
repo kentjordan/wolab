@@ -6,14 +6,14 @@ Claude Code agent, all operating on the real project files.
 
 ## Requirements
 
-- Node.js and the Rust toolchain (for building)
-- Python 3 and [uv](https://docs.astral.sh/uv/). uv runs wolab's three Python helpers in
-  environments of their own. Without it, Jupyter notebooks and data previews don't work,
-  and Claude needs `pip install claude-agent-sdk`.
+- A Mac with Apple Silicon and macOS 13.3 or later. Nothing else has to be installed:
+  [uv](https://docs.astral.sh/uv/) is in the app, and a setup window comes before the first
+  start. It downloads Claude Code, Jupyter, the packages for data previews and the Python
+  version you pick, about 300 MB. Later it is in the menu, under *wolab → Setup…*
 - For marimo notebooks: [marimo](https://marimo.io) in the project's `.venv`, on
   `PATH`, or fetched with `uvx`
 - For Jupyter notebooks: `ipykernel` in the project's `.venv` (wolab offers to
-  install it). The Jupyter server itself comes with wolab.
+  install it).
 - An Anthropic account for Claude Code. Sign in from the Claude panel; a sign-in
   made with `claude` in a terminal counts too, and signing out signs out both.
   wolab only runs Claude Code's own `claude auth` commands and never sees the
@@ -72,6 +72,7 @@ it until it is allowed under System Settings → Privacy & Security.
 
 ```
 src/                          React frontend
+  setup.tsx                   the setup window, a page of its own (setup.html)
   state/                      stores: project, editor tabs, conversations, sign-in, notebooks, terminal, ui
   lib/                        IPC types, notebook format, matching and merging of cells, diffs
   components/
@@ -93,6 +94,7 @@ src-tauri/src/                Rust backend
   attachments.rs              pictures and dropped files for Claude
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
+  sidecar.rs, setup_window.rs the Python helpers; the window that installs what they need
   templates.rs                new projects
 src-tauri/templates/          their files for AI agents (AGENTS.md, CLAUDE.md, .claude/)
 src-tauri/resources/
@@ -146,6 +148,11 @@ public/viz/sandbox.html       chart renderer loaded in an opaque-origin sandbox
   taken up, you can edit it, remove it or send it at once. Files, folders and pictures can be
   dropped or pasted into the prompt, lines and cells added with ⌘L (`lib/attachments.ts`).
   Pictures are sent as pictures, everything else as text that Claude Code expands.
+- **Setup.** At the start, `uv sync --offline` finds out within milliseconds whether everything
+  is there, and installs what is already in uv's cache. When something has to be downloaded,
+  the setup window opens first and wolab's own window after it, so an update with newer
+  helpers brings it back. Nothing else downloads parts of wolab. The helpers always run on the
+  same Python, whichever version is picked for the projects.
 - **New projects.** Every template comes with instructions for AI agents: `AGENTS.md` for all
   of them, and for Claude Code a `CLAUDE.md` that imports it, with skills, rules and a review
   agent in `.claude/`. `templates.rs` fills in the commands for uv or pip.

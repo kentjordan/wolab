@@ -11,6 +11,7 @@ export default defineConfig(() => ({
   // Monaco is bundled locally (no CDN in a desktop app), so the main chunk is large by design.
   build: {
     chunkSizeWarningLimit: 6000,
+    rolldownOptions: { input: ["index.html", "setup.html"] },
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

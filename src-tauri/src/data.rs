@@ -17,7 +17,7 @@ use tauri::{AppHandle, State};
 use crate::sidecar::{self, Sidecar, sidecar};
 use crate::{AppState, fs_ops};
 
-const SERVICE: Sidecar = sidecar!("data_service.py");
+pub const SERVICE: Sidecar = sidecar!("data_service.py");
 /// The first request may wait for uv to install DuckDB/pyarrow.
 const FIRST_TIMEOUT: Duration = Duration::from_secs(600);
 const TIMEOUT: Duration = Duration::from_secs(180);
@@ -44,11 +44,10 @@ impl DataManager {
 }
 
 fn spawn(app: &AppHandle) -> Result<Service, String> {
-    let script = SERVICE.install(app)?;
     let uv = sidecar::uv().ok_or(
         "The data viewer needs uv (https://docs.astral.sh/uv/) to run its DuckDB service.",
     )?;
-    let mut cmd = sidecar::uv_run(&uv, &script);
+    let mut cmd = SERVICE.command(app, &uv)?;
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());

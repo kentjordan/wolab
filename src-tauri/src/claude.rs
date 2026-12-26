@@ -27,7 +27,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::sidecar::{self, Sidecar, sidecar};
 use crate::{AppState, env, process, python};
 
-const BRIDGE: Sidecar = sidecar!("claude_bridge.py");
+pub const BRIDGE: Sidecar = sidecar!("claude_bridge.py");
 
 #[derive(Deserialize, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -201,7 +201,6 @@ async fn launch(
     options: Option<serde_json::Value>,
     on_event: Channel<ClaudeEvent>,
 ) -> Result<String, String> {
-    let script = BRIDGE.install(&app)?;
     let (kind, runtime) = tauri::async_runtime::spawn_blocking(resolve_runtime)
         .await
         .map_err(|e| e.to_string())?
@@ -211,10 +210,10 @@ async fn launch(
         )?;
 
     let mut cmd = if kind == "uv" {
-        sidecar::uv_run(&runtime, &script)
+        BRIDGE.command(&app, &runtime)?
     } else {
         let mut python = process::command(&runtime);
-        python.arg(&script);
+        python.arg(BRIDGE.install(&app)?);
         python
     };
     if let Some(options) = options {

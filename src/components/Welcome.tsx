@@ -4,10 +4,11 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { APP_NAME } from "../lib/app";
 import { useStore } from "../lib/store";
 import { basename } from "../lib/paths";
-import type { ProjectTemplate } from "../lib/ipc";
+import { ipc, type ProjectTemplate } from "../lib/ipc";
 import { authStore, canSignOut, planLabel } from "../state/auth";
 import { claudeStore, loadClaudeInfo, openSignIn, signOut } from "../state/claude";
 import { projectStore, removeRecent } from "../state/project";
+import { setupStore } from "../state/setup";
 import { openProject, pickAndOpenProject } from "../state/workspace";
 import {
   TEMPLATES,
@@ -28,6 +29,7 @@ import {
   Check,
   ChevronRight,
   CircleCheck,
+  CircleDashed,
   CircleX,
   FileCode,
   Folder,
@@ -48,6 +50,7 @@ const TEMPLATE_ICON: Record<ProjectTemplate, typeof Folder> = {
 export function Welcome() {
   const recent = useStore(projectStore, (s) => s.recent);
   const info = useStore(claudeStore, (s) => s.info);
+  const incomplete = useStore(setupStore, (s) => s.incomplete);
   useEffect(() => {
     if (!info) void loadClaudeInfo();
   }, [info]);
@@ -110,8 +113,23 @@ export function Welcome() {
           )}
         </section>
 
-        <ClaudeStatus />
+        {incomplete ? <SetupIncomplete /> : <ClaudeStatus />}
       </div>
+    </div>
+  );
+}
+
+function SetupIncomplete() {
+  return (
+    <div className="welcome-sign-in">
+      <CircleDashed size={18} className="muted" />
+      <span>
+        <b>wolab isn't completely set up</b>
+        <span>Claude Code, notebooks or data previews can't be used yet.</span>
+      </span>
+      <button className="btn primary" onClick={() => void ipc.setupOpen()}>
+        Set up…
+      </button>
     </div>
   );
 }

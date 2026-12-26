@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "wolab",
         "width": 1440,
         "height": 900,
@@ -24,6 +25,21 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "dragDropEnabled": false
+      },
+      {
+        "label": "setup",
+        "create": false,
+        "url": "setup.html",
+        "title": "Set up wolab",
+        "width": 520,
+        "height": 580,
+        "center": true,
+        "resizable": false,
+        "maximizable": false,
+        "theme": "Dark",
+        "backgroundColor": "#141518",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {

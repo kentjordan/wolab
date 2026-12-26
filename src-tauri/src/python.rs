@@ -4,12 +4,13 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::State;
 
-use crate::{AppState, env, fs_ops, process};
+use crate::{AppState, env, fs_ops, process, sidecar};
 
 /// How to launch a tool: `program args... <tool args>`.
 #[derive(Serialize, Clone, Debug)]
@@ -71,6 +72,69 @@ pub fn python_path(root: &Path) -> Option<PathBuf> {
         .map(|v| bin_dir(&v).join(exe("python")))
         .or_else(|| env::which("python3"))
         .or_else(|| env::which("python"))
+        .or_else(uv_python)
+}
+
+/// The Python that the setup window installed, for a Mac that has no other.
+fn uv_python() -> Option<PathBuf> {
+    let uv = env::which("uv")?;
+    let version = default_version();
+    let args = [
+        "python",
+        "find",
+        "--managed-python",
+        "--no-project",
+        &version,
+    ]
+    .map(String::from);
+    let (ok, out, _) = run_capture(
+        &uv.to_string_lossy(),
+        &args,
+        None,
+        None,
+        Duration::from_secs(10),
+    )
+    .ok()?;
+    first_line(&out).filter(|_| ok).map(PathBuf::from)
+}
+
+/// The file with the Python version that was picked in the setup window.
+static PICKED: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn init(app_data: &Path) {
+    let _ = PICKED.set(app_data.join("python-version"));
+}
+
+/// The Python version for new projects, e.g. "3.13".
+pub fn default_version() -> String {
+    PICKED
+        .get()
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .filter(|version| is_version(version))
+        .unwrap_or_else(|| sidecar::PYTHON.to_owned())
+}
+
+pub fn set_default_version(version: &str) -> Result<(), String> {
+    let file = PICKED.get().ok_or("No folder for the settings")?;
+    std::fs::write(file, version).map_err(|e| format!("Cannot write {}: {e}", file.display()))
+}
+
+/// "3.13", never an option or a path.
+pub fn is_version(text: &str) -> bool {
+    text.strip_prefix("3.")
+        .is_some_and(|minor| !minor.is_empty() && minor.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Whether uv has installed this version.
+pub fn is_installed(uv: &Path, version: &str) -> bool {
+    let args = [
+        "python",
+        "find",
+        "--managed-python",
+        "--no-project",
+        version,
+    ];
+    sidecar::offline(uv, args)
 }
 
 /// Prefer the project's own marimo (so notebooks import project packages),
@@ -104,7 +168,8 @@ pub fn marimo_launcher(root: &Path) -> Option<Launcher> {
     }
     env::which("uvx").map(|uvx| Launcher {
         program: uvx.to_string_lossy().into_owned(),
-        args: vec!["marimo".into()],
+        // Python comes from the setup window, not in secret from here.
+        args: vec!["--no-python-downloads".into(), "marimo".into()],
         source: "uvx".into(),
     })
 }
@@ -174,7 +239,7 @@ fn first_line(s: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The project's interpreter, without running anything.
+/// The project's interpreter, without starting it.
 #[tauri::command]
 pub fn project_python(state: State<'_, AppState>) -> Option<String> {
     python_path(&state.project_root()?).map(|p| p.to_string_lossy().into_owned())
@@ -280,7 +345,7 @@ pub async fn format_python(
             ));
         }
         if let Some(uvx) = env::which("uvx") {
-            let mut args = vec!["ruff".to_string()];
+            let mut args = vec!["--no-python-downloads".to_string(), "ruff".into()];
             args.extend(ruff_args);
             candidates.push((uvx.to_string_lossy().into_owned(), args));
         }
