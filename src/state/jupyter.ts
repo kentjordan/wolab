@@ -438,7 +438,7 @@ export class JupyterSession {
         const code = err instanceof HostError ? err.code : undefined;
         // Stopped on purpose while the kernel was starting: that's not an error.
         if (code === "STOPPED" || code === "NO_SERVER") this.set({ kernel: "off" });
-        else this.set({ kernel: code === "NO_IPYKERNEL" ? "missing" : "error", kernelError: errorMessage(err) });
+        else this.set({ kernel: code === "NO_IPYKERNEL" || code === "NO_PYTHON" ? "missing" : "error", kernelError: errorMessage(err) });
         reportServerFailure(err);
         return false;
       } finally {
