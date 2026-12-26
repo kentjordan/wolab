@@ -32,7 +32,6 @@ import {
   onTreeRenamed,
   projectStore,
   refreshDir,
-  removeRecent,
   resetProject,
   revealInTree,
   setInlineEdit,
@@ -87,7 +86,6 @@ export async function openProject(path: string, opts: OpenProjectOptions = {}) {
       .catch(() => undefined);
   } catch (err) {
     notify("error", "Could not open folder", errorMessage(err));
-    removeRecent(path);
   } finally {
     opening = false;
   }
@@ -147,7 +145,9 @@ export const hasLastProject = () => lastProject() !== null;
 
 export async function restoreLastProject() {
   const last = lastProject();
-  if (last && !projectStore.get().root) await openProject(last, { resume: true });
+  if (!last || projectStore.get().root) return;
+  await openProject(last, { resume: true });
+  if (!projectStore.get().root) storage.remove("an.lastProject");
 }
 
 // Route watcher events to the explorer and the open editors.
