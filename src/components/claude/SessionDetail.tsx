@@ -155,8 +155,8 @@ function Permission({ requests }: { requests: PermissionItem[] }) {
   const { toolName, input } = request;
   const reads = isOpenRead(request) ? aboutReads(requests, rel) : null;
   const suggestions = requests.flatMap((r) => r.suggestions);
-  const label = reads?.offer?.label ?? alwaysLabel(suggestions, true);
-  const means = reads?.offer ? `read anything in ${reads.offer.where}` : alwaysMeans(suggestions);
+  const label = reads?.offer?.label ?? alwaysLabel(suggestions, input.command, true);
+  const means = reads?.offer ? `read anything in ${reads.offer.where}` : alwaysMeans(suggestions, input.command);
   const reason = reasonFor(request);
   const answer = (decision: Decision) => requests.forEach((r) => respond(r.id, decision));
   return (

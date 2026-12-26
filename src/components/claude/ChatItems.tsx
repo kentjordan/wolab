@@ -326,7 +326,7 @@ function ApprovalCard({ item }: { item: PermissionItem }) {
       </div>
       {purpose && <p className="permission-why">{purpose}</p>}
       <RequestSubject name={toolName} input={input} />
-      <ApprovalDecision id={item.id} suggestions={item.suggestions} respond={respond} takeFocus={takeFocus} />
+      <ApprovalDecision id={item.id} suggestions={item.suggestions} command={input.command} respond={respond} takeFocus={takeFocus} />
     </div>
   );
 }

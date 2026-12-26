@@ -1,14 +1,13 @@
 // Claude asks to read files, usually outside the project. It often asks for
 // several at a time, so they are answered together.
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { alwaysLabel, foldersToRead } from "../../lib/claudeTools";
+import { alwaysLabel, and, foldersToRead } from "../../lib/claudeTools";
 import { basename, dirname } from "../../lib/paths";
 import type { Decision, PermissionItem } from "../../state/claude";
 import { Check, Folder, X } from "../icons";
 import { focusComposer, mayTakeFocus } from "./focus";
 import { useRel, useRespond } from "./scope";
 
-const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
 const unique = (list: string[]) => [...new Set(list)];
 
 /** The files Claude waits to read, in words. `named`: they are not listed next to it. */
@@ -44,7 +43,7 @@ export function ReadRequest({ requests, named }: { requests: PermissionItem[]; n
   const count = requests.length;
   const { title, place, files, offer } = aboutReads(requests, useRel(), named);
   const these = count === 1 ? "this file" : count === 2 ? "these two files" : `these ${count} files`;
-  const always = requests.every((r) => alwaysLabel(r.suggestions)) ? alwaysLabel(requests.flatMap((r) => r.suggestions)) : null;
+  const always = requests.every((r) => alwaysLabel(r.suggestions, null)) ? alwaysLabel(requests.flatMap((r) => r.suggestions), null) : null;
 
   const answer = (decision: Decision) => {
     // Another file may have joined just now. Nobody has read that yet.

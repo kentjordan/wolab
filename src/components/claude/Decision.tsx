@@ -10,8 +10,8 @@ interface Props {
   respond: ReturnType<typeof useRespond>;
 }
 
-export function ApprovalDecision({ id, suggestions, respond, takeFocus }: Props & { takeFocus?: boolean }) {
-  const always = alwaysLabel(suggestions);
+export function ApprovalDecision({ id, suggestions, command, respond, takeFocus }: Props & { command?: unknown; takeFocus?: boolean }) {
+  const always = alwaysLabel(suggestions, command);
   return (
     <div className="permission-actions">
       <button className="btn small" onClick={() => respond(id, "deny")}>
