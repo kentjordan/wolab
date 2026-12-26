@@ -305,6 +305,26 @@ def suggestion_to_dict(s: Any) -> dict[str, Any]:
         return {"type": getattr(s, "type", "unknown")}
 
 
+# Commands that "all edits" allows as well, in the folders Claude works in. "mv" and "sed" are not among them.
+FILE_COMMAND = re.compile(r"(mkdir|touch|cp|rm|rmdir)\s")
+
+
+def worth_offering(suggestions: list[Any], project: Path) -> list[Any]:
+    """Claude Code's suggestions without those that add nothing: for ``touch a.txt``
+    it suggests this one command, the project's own folder and all edits."""
+    all_edits = any(s.type == "setMode" and s.mode == "acceptEdits" for s in suggestions)
+    included = all_edits and all(r.tool_name == "Bash" and FILE_COMMAND.match(r.rule_content or "") for s in suggestions for r in s.rules or [])
+    kept = []
+    for s in suggestions:
+        if s.type == "addRules" and included:
+            continue
+        if s.type == "addDirectories":
+            s = dataclasses.replace(s, directories=[d for d in s.directories or [] if not Path(d).resolve().is_relative_to(project)])
+        if s.directories != []:
+            kept.append(s)
+    return kept
+
+
 def model_to_dict(model: dict[str, Any]) -> dict[str, Any]:
     """A model Claude Code offers, as the IDE's menu shows it."""
     return {
@@ -343,11 +363,14 @@ async def user_message(cmd: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
 
 async def main() -> None:
     cfg: dict[str, Any] = json.loads(os.environ.get("AN_BRIDGE_OPTIONS") or "{}")
+    cwd = cfg.get("cwd") or os.getcwd()
+    project = Path(cwd).resolve()
     loop = asyncio.get_running_loop()
     pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
 
     async def can_use_tool(tool_name: str, tool_input: dict[str, Any], ctx: ToolPermissionContext):
         request_id = uuid.uuid4().hex
+        suggestions = worth_offering(ctx.suggestions, project)
         future: asyncio.Future[dict[str, Any]] = loop.create_future()
         pending[request_id] = future
         emit(
@@ -356,7 +379,7 @@ async def main() -> None:
                 "id": request_id,
                 "tool_name": tool_name,
                 "input": tool_input,
-                "suggestions": [suggestion_to_dict(s) for s in ctx.suggestions],
+                "suggestions": [suggestion_to_dict(s) for s in suggestions],
                 "tool_use_id": ctx.tool_use_id,
                 "agent_id": ctx.agent_id,
                 "title": ctx.title,
@@ -375,7 +398,7 @@ async def main() -> None:
             pending.pop(request_id, None)
         if response.get("behavior") == "allow":
             always = response.get("always")
-            updates = list(ctx.suggestions) if always else []
+            updates = suggestions if always else []
             if always == "session":  # Claude Code often suggests to keep them in the project's settings
                 updates = [dataclasses.replace(update, destination="session") for update in updates]
             return PermissionResultAllow(
@@ -520,7 +543,7 @@ async def main() -> None:
 
     mode = cfg.get("permission_mode")
     options = ClaudeAgentOptions(
-        cwd=cfg.get("cwd") or os.getcwd(),
+        cwd=cwd,
         model=cfg.get("model") or None,
         effort=cfg.get("effort") or None,
         permission_mode=mode if mode and mode != "default" else None,
