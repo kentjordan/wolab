@@ -1,7 +1,7 @@
 # Settings for dmgbuild, which makes the disk image to download (`npm run dmg`).
 # Tauri can make one too, but lets the Finder arrange the icons, and that needs
 # a permission and opens windows.
-files = ["src-tauri/target/universal-apple-darwin/release/bundle/macos/wolab.app"]
+files = ["src-tauri/target/release/bundle/macos/wolab.app"]
 symlinks = {"Applications": "/Applications"}
 icon = "src-tauri/icons/icon.icns"
 format = "ULMO"

@@ -45,7 +45,6 @@ because macOS stores a web view's data per app.
 
 This needs some preparation, but only once:
 
-- `rustup target add x86_64-apple-darwin`
 - a *Developer ID Application* certificate in the keychain. Xcode creates one under
   Settings → Apple Accounts → Manage Certificates.
 - the login for Apple's notary service, also in the keychain:
@@ -55,8 +54,8 @@ This needs some preparation, but only once:
 Then, for each release:
 
 1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. `npm run dmg` makes one disk image for Apple Silicon and Intel, signed and notarized:
-   `src-tauri/target/universal-apple-darwin/release/bundle/wolab_<version>_universal.dmg`
+2. `npm run dmg` makes the disk image, signed and notarized:
+   `src-tauri/target/release/bundle/wolab_<version>_apple-silicon.dmg`
 
    Apple's check takes minutes, sometimes hours. It goes on if the wait is interrupted. Once
    `xcrun notarytool history --keychain-profile wolab` says *Accepted*, finish with

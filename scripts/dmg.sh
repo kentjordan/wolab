@@ -1,12 +1,12 @@
 #!/bin/sh
-# Makes the disk image for a release (`npm run dmg`): the app for Apple Silicon and
-# Intel, signed and notarized, so that macOS opens a downloaded copy without a
-# warning. The README lists what this needs.
+# Makes the disk image for a release (`npm run dmg`): the app for Apple Silicon, signed
+# and notarized, so that macOS opens a downloaded copy without a warning. The README
+# lists what this needs.
 set -e
 
-bundle=src-tauri/target/universal-apple-darwin/release/bundle
+bundle=src-tauri/target/release/bundle
 app=$bundle/macos/wolab.app
-dmg=$bundle/wolab_${npm_package_version}_universal.dmg
+dmg=$bundle/wolab_${npm_package_version}_apple-silicon.dmg
 
 # Tries again, because Apple's timestamp server does not always answer.
 sign() {
@@ -17,7 +17,8 @@ sign() {
   return 1
 }
 
-tauri build --target universal-apple-darwin --bundles app
+# The uv in the app keeps the signature of its makers.
+tauri build --bundles app
 sign --options runtime "$app"
 uvx dmgbuild@2.0.0 -s scripts/dmg.py wolab "$dmg"
 sign "$dmg"
