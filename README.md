@@ -40,6 +40,8 @@ because macOS stores a web view's data per app.
 - **uv.** `scripts/uv.sh` downloads the version that goes into the app when it is bundled.
 - **Icon.** The source is `public/wolab.svg`. Export it as a 1024 px PNG and run
   `npx tauri icon <file>.png`.
+- **Logos.** Those of Jupyter (in `components/logos.tsx`) and marimo (`public/marimo.png`) are
+  from these projects and belong to them.
 
 ## Release (macOS)
 

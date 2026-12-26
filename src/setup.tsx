@@ -5,7 +5,8 @@ import ReactDOM from "react-dom/client";
 import { ClaudeMark } from "./components/claude/ClaudeMark";
 import { PYTHON_VERSIONS, RECOMMENDED_PYTHON } from "./components/common/PythonSelect";
 import { useTheme } from "./components/common/useTheme";
-import { BookOpen, CircleCheck, CircleX, FileCode, LoaderCircle, Table2 } from "./components/icons";
+import { CircleCheck, CircleX, FileCode, LoaderCircle, Table2 } from "./components/icons";
+import { JupyterLogo } from "./components/logos";
 import { StartWindow } from "./components/StartWindow";
 import { Channel, errorMessage, ipc, type InstallEvent, type SetupStatus } from "./lib/ipc";
 import "./styles.css";
@@ -14,7 +15,7 @@ import "./styles.css";
 const PARTS = [
   { id: "python", name: "Python", use: "For your projects", size: 25, Icon: FileCode },
   { id: "claude", name: "Claude Code", use: "Codes with you", size: 160, Icon: ClaudeMark },
-  { id: "jupyter", name: "Jupyter", use: "Runs .ipynb notebooks", size: 50, Icon: BookOpen },
+  { id: "jupyter", name: "Jupyter", use: "Runs .ipynb notebooks", size: 50, Icon: JupyterLogo },
   { id: "data", name: "Data previews", use: "CSV, Parquet and Excel files", size: 55, Icon: Table2 },
 ];
 
@@ -89,7 +90,7 @@ function Setup() {
             return (
               <li key={id} className={state === "running" ? "selected" : undefined}>
                 <div className="start-row">
-                  <Icon size={18} />
+                  <Icon size={id === "jupyter" ? 21 : 18} />
                   <b>{name}</b>
                   <span>{state === "running" && got ? `${Math.round(got)} of ${size} MB` : use}</span>
                   <div className={`start-state ${state}`}>

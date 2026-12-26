@@ -1,17 +1,18 @@
 // The "New project" dialog.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useStore } from "../lib/store";
 import type { ProjectTemplate } from "../lib/ipc";
 import { closeNewProject, createProject, nameProblem, newProjectStore, openCreatedAnyway, rememberedParent, suggestName, templateInfo } from "../state/newProject";
 import { PythonSelect } from "./common/PythonSelect";
 import { ProjectFiles } from "./ProjectFiles";
-import { BookOpen, Check, ChevronRight, CircleX, FileCode, Folder, LoaderCircle, NotebookPen, TriangleExclamationPoint } from "./icons";
+import { Check, ChevronRight, CircleX, FileCode, Folder, LoaderCircle, TriangleExclamationPoint } from "./icons";
+import { JupyterLogo, MarimoLogo } from "./logos";
 
-export const TEMPLATE_ICON: Record<ProjectTemplate, typeof Folder> = {
+export const TEMPLATE_ICON: Record<ProjectTemplate, ComponentType<{ size?: number }>> = {
   empty: Folder,
-  notebook: NotebookPen,
-  jupyter: BookOpen,
+  notebook: MarimoLogo,
+  jupyter: JupyterLogo,
   python: FileCode,
 };
 
@@ -113,7 +114,7 @@ function NewProjectInner({ template }: { template: ProjectTemplate }) {
         <div className="np-main">
           <div className="np-head">
             <span className={`template-icon tpl-${template}`}>
-              <Icon size={17} />
+              <Icon size={template === "notebook" || template === "jupyter" ? 24 : 17} />
             </span>
             <div className="np-head-text">
               <div className="modal-title">New project · {info.title}</div>

@@ -16,6 +16,10 @@ import { openProject, pickAndOpenProject } from "../state/workspace";
 import { TEMPLATE_ICON, shortPath } from "./NewProject";
 import { StartWindow } from "./StartWindow";
 import { Folder, LoaderCircle } from "./icons";
+import { JupyterLogo, MarimoLogo } from "./logos";
+
+/** Logos are filled, so they have to be a little larger than the icons next to them. */
+const isLogo = (icon: unknown) => icon === JupyterLogo || icon === MarimoLogo;
 
 export function Start() {
   return (
@@ -40,7 +44,7 @@ export function Start() {
             const Icon = TEMPLATE_ICON[t.id];
             return (
               <button key={t.id} className="start-card" title={t.description} onClick={() => openNewProject(t.id)}>
-                <Icon size={20} />
+                <Icon size={isLogo(Icon) ? 23 : 20} />
                 {t.title}
               </button>
             );
@@ -120,7 +124,7 @@ function RecentProject({ path, selected, onSelect }: { path: string; selected: b
           ]);
         }}
       >
-        <Icon size={18} />
+        <Icon size={isLogo(Icon) ? 21 : 18} />
         <b>{basename(path)}</b>
         {at && !gone && <time title={new Date(at).toLocaleString()}>{ago(at)}</time>}
         <span>{gone ? "Folder not found" : kind}</span>

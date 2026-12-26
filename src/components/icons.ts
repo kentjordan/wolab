@@ -4,7 +4,6 @@ export {
   ArrowUp,
   AppWindow,
   Bot,
-  BookOpen,
   Brain,
   Check,
   ChevronDown,
