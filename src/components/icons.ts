@@ -94,4 +94,5 @@ export {
   LayoutDashboard,
   Ungroup,
   Eraser,
+  Table2,
 } from "lucide-react";

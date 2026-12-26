@@ -34,14 +34,16 @@
         "create": false,
         "url": "setup.html",
         "title": "Set up wolab",
-        "width": 520,
-        "height": 580,
+        "width": 830,
+        "height": 486,
         "center": true,
+        "visible": false,
         "resizable": false,
         "maximizable": false,
         "theme": "Dark",
         "backgroundColor": "#141518",
         "titleBarStyle": "Overlay",
+        "trafficLightPosition": { "x": 18, "y": 22 },
         "hiddenTitle": true
       }
     ],

@@ -161,9 +161,22 @@ pub async fn setup_open(app: AppHandle) {
 pub async fn setup_close(app: AppHandle) {
     open(&app, "main");
     let _ = app.emit_to("main", "setup-closed", ());
-    if let Some(window) = app.get_webview_window("setup") {
-        let _ = window.close();
-    }
+    // The setup stays until the other window has drawn its page and is there.
+    std::thread::spawn(move || {
+        let is_there = |label| {
+            app.get_webview_window(label)
+                .is_none_or(|w| w.is_visible().unwrap_or(true))
+        };
+        for _ in 0..500 {
+            if is_there("main") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if let Some(window) = app.get_webview_window("setup") {
+            let _ = window.close();
+        }
+    });
 }
 
 /// Stop a running download.
