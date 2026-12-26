@@ -2981,6 +2981,34 @@ button.diffstat:hover:not(:disabled) {
   padding: 8px 12px 10px;
 }
 
+/* The shades of Claude's questions */
+:root {
+  --ask-hue: 46;
+  --ask-chroma: 0.75;
+  --ask-accent: var(--claude);
+  --ask-fill: color-mix(in oklab, var(--ask-accent) 80%, black);
+  --ask-on-fill: #ffffff;
+  --ask-bg: oklch(0.293 calc(0.06 * var(--ask-chroma)) var(--ask-hue));
+  --ask-behind: oklch(0.438 calc(0.083 * var(--ask-chroma)) var(--ask-hue));
+  --ask-option: oklch(0.356 calc(0.07 * var(--ask-chroma)) var(--ask-hue));
+  --ask-on: oklch(0.221 calc(0.048 * var(--ask-chroma)) var(--ask-hue));
+  --ask-ink: oklch(0.957 calc(0.02 * var(--ask-chroma)) var(--ask-hue));
+  --ask-text: oklch(0.844 calc(0.039 * var(--ask-chroma)) var(--ask-hue));
+  --ask-faint: oklch(0.695 calc(0.055 * var(--ask-chroma)) var(--ask-hue));
+  --ask-on-ink: oklch(0.252 calc(0.056 * var(--ask-chroma)) var(--ask-hue));
+}
+
+:root[data-theme="light"] {
+  --ask-bg: oklch(0.914 calc(0.042 * var(--ask-chroma)) var(--ask-hue));
+  --ask-behind: oklch(0.813 calc(0.094 * var(--ask-chroma)) var(--ask-hue));
+  --ask-option: oklch(0.968 calc(0.015 * var(--ask-chroma)) var(--ask-hue));
+  --ask-on: #ffffff;
+  --ask-ink: oklch(0.252 calc(0.056 * var(--ask-chroma)) var(--ask-hue));
+  --ask-text: oklch(0.377 calc(0.049 * var(--ask-chroma)) var(--ask-hue));
+  --ask-faint: oklch(0.524 calc(0.047 * var(--ask-chroma)) var(--ask-hue));
+  --ask-on-ink: #ffffff;
+}
+
 /* Permission prompts */
 .permission-card {
   border-radius: 8px;
@@ -3061,177 +3089,371 @@ button.diffstat:hover:not(:disabled) {
   text-overflow: ellipsis;
 }
 
-/* Questions: one page each */
-.question-card {
-  gap: 10px;
-  scroll-margin: 10px 0 16px; /* the list's own padding, so the buttons stay put */
-}
-
-.question-count {
-  flex-shrink: 0;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.question-steps {
+/* Questions from Claude, one page each: a sheet along the bottom of the panel,
+   a card on the dashboard. */
+.ask {
+  container-type: inline-size;
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  border-radius: calc(20px * var(--ask-round, 1));
+  color: var(--ask-ink);
+  font-size: 14px;
+  line-height: 1.4;
 }
 
-.question-step {
-  flex: 1 1 0;
-  min-width: 0;
+.ask.sheet {
+  /* Leaves some of the conversation in view. A low panel has no room for that. */
+  max-height: max(calc(100% - 130px), min(calc(100% - 44px), 340px));
+  border-radius: calc(32px * var(--ask-round, 1)) calc(32px * var(--ask-round, 1)) 0 0;
+  animation: ask-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A message that was begun stays below it. */
+.ask.sheet:has(+ .cc-composer-wrap) {
+  margin-bottom: 10px;
+  border-radius: calc(32px * var(--ask-round, 1));
+}
+
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+
+.ask:has(.ask-pager) {
+  background: var(--ask-behind);
+}
+
+.ask-pager {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 0 5px;
-  border-bottom: 2px solid var(--border-strong);
-  font-size: 11px;
-  color: var(--text-muted);
-  text-align: left;
-  transition: border-color 0.15s, color 0.15s;
+  min-height: 38px;
+  padding: 0 24px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.question-step > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ask-back {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -8px;
+  border-radius: 50%;
 }
 
-.question-step > svg {
-  flex-shrink: 0;
-  color: var(--success);
+.ask-back:hover {
+  background: color-mix(in srgb, var(--ask-ink) 12%, transparent);
 }
 
-.question-step:hover {
-  color: var(--text);
+.ask-missing {
+  margin-left: auto;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.question-step.current {
-  border-color: var(--warning);
-  color: var(--text);
-  font-weight: 500;
-}
-
-.question {
+.ask-main {
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  animation: question-in 0.16s ease-out;
+  border-radius: inherit;
+  background: var(--ask-bg);
 }
 
-.question.from-left {
-  --question-from: -10px;
+.ask-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* The bar has its place all the time: what scrolls stays in line with the buttons. */
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  padding: 22px 10px 0 20px;
+  border-radius: inherit;
+  animation: ask-page 0.16s ease-out;
 }
 
-@keyframes question-in {
+.ask-body::-webkit-scrollbar-track {
+  margin-top: calc(28px * var(--ask-round, 1));
+}
+
+.ask-body.back {
+  --ask-from: -12px;
+}
+
+@keyframes ask-page {
   from {
     opacity: 0;
-    transform: translateX(var(--question-from, 10px));
+    transform: translateX(var(--ask-from, 12px));
+  }
+}
+
+.ask-text {
+  padding: 0 4px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ask-text h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 27px;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ask-text h3.long {
+  font-size: 18px;
+  line-height: 23px;
+  text-wrap: pretty;
+}
+
+.ask-text p {
+  margin: 7px 0 0;
+  color: var(--ask-text);
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+
+.ask-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.ask-option {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  column-gap: 11px;
+  padding: 14px 16px;
+  border-radius: calc(16px * var(--ask-round, 1));
+  background: var(--ask-option);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.ask-option:hover {
+  background: color-mix(in srgb, var(--ask-on) 45%, var(--ask-option));
+}
+
+.ask-option.on {
+  background: var(--ask-on);
+  box-shadow: inset 0 0 0 2px var(--ask-ink);
+}
+
+.ask-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ask-option:has(input:focus-visible) {
+  outline: 2px solid var(--ask-faint);
+  outline-offset: 2px;
+}
+
+.ask-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ask-faint);
+}
+
+.ask-option.on .ask-mark {
+  border: 7px solid var(--ask-ink);
+}
+
+input[type="checkbox"] + .ask-mark {
+  border-radius: calc(7px * var(--ask-round, 1));
+}
+
+.ask-option.on input[type="checkbox"] + .ask-mark {
+  border-width: 0;
+  background: var(--ask-ink);
+  color: var(--ask-on-ink);
+}
+
+.ask-label {
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* What an option means: opens when it is picked. */
+.ask-more {
+  grid-column: 2;
+  display: grid;
+  grid-template-rows: 0fr;
+  color: var(--ask-text);
+  font-weight: 450;
+  transition: grid-template-rows 0.18s ease;
+}
+
+.ask-more > span {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  overflow-wrap: anywhere;
+  transition: visibility 0.18s;
+}
+
+.ask-option.open .ask-more {
+  grid-template-rows: 1fr;
+}
+
+.ask-option.open .ask-more > span {
+  padding-top: 3px;
+  visibility: visible;
+}
+
+textarea.ask-option {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  padding: 14px 18px;
+  border: none;
+  outline: none;
+  resize: none;
+  font-size: 15.5px;
+  font-weight: 450;
+  line-height: 21px;
+  color: var(--ask-faint);
+  cursor: text;
+}
+
+textarea.ask-option:is(:focus, .on) {
+  color: var(--ask-ink);
+}
+
+textarea.ask-option:focus:not(.on) {
+  box-shadow: inset 0 0 0 2px var(--ask-faint);
+}
+
+textarea.ask-option::placeholder {
+  color: var(--ask-faint);
+  opacity: 1;
+}
+
+.ask-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 14px 20px 28px;
+}
+
+.ask-actions button {
+  min-height: 50px;
+  border-radius: calc(25px * var(--ask-round, 1));
+  padding: 0 20px;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ask-skip:hover {
+  background: color-mix(in srgb, var(--ask-ink) 8%, transparent);
+}
+
+.ask-actions .ask-next {
+  flex: 1;
+  min-width: 0;
+  background: var(--ask-ink);
+  color: var(--ask-on-ink);
+}
+
+.ask-next:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ask-ink) 88%, var(--ask-bg));
+}
+
+.ask-actions .ask-next.quiet {
+  background: var(--ask-option);
+  color: var(--ask-ink);
+}
+
+/* Narrow panels and the columns of the dashboard. */
+@container (max-width: 330px) {
+  .ask-body {
+    padding: 18px 4px 0 14px;
+  }
+
+  .ask-text h3 {
+    font-size: 19px;
+    line-height: 24px;
+  }
+
+  .ask-text h3.long {
+    font-size: 16px;
+    line-height: 21px;
+  }
+
+  .ask-option {
+    padding: 12px 13px;
+  }
+
+  .ask-actions {
+    padding: 12px 14px 16px;
+  }
+
+  .ask-actions button {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+}
+
+/* The panel along the top or bottom edge: wide, but not high. */
+@container (min-width: 720px) {
+  .ask-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    column-gap: 24px;
+  }
+
+  .ask-options {
+    margin-top: 0;
+  }
+
+  .ask-actions {
+    justify-content: flex-end;
+    padding: 12px 20px 14px;
+  }
+
+  .ask-actions button {
+    min-height: 42px;
+  }
+
+  .ask-actions .ask-next {
+    flex: 0 1 calc(50% - 12px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .question {
+  .ask.sheet,
+  .ask-body {
     animation: none;
+  }
+
+  .ask-more,
+  .ask-more > span {
+    transition: none;
   }
 }
 
-.question-text {
-  font-weight: 500;
-}
-
-.question-hint {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.question-options {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  padding: 7px 9px;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
-}
-
-.option:hover {
-  border-color: var(--accent);
-}
-
-.option.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.option-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.option-label {
-  font-weight: 500;
-}
-
-.option-desc {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.option-mark {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  color: var(--accent);
-}
-
-.option-mark.box {
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-}
-
-.option.on .option-mark.box {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-.question-card .permission-actions {
-  align-items: center;
-}
-
-.question-skip {
-  margin-right: auto;
-}
-
-.question-open {
-  padding: 2px 4px;
-  font-size: 11.5px;
-  color: var(--warning);
-}
-
-.question-open:hover {
-  text-decoration: underline;
-}
-
+/* What stays in the conversation. */
 .question-answers {
   margin: 0;
   display: flex;

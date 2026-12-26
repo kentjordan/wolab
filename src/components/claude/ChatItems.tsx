@@ -2,7 +2,7 @@ import { memo, useContext, useState } from "react";
 import { EDIT_TOOLS, readableResult, toolTarget, toolVerb } from "../../lib/claudeTools";
 import { useStore } from "../../lib/store";
 import { authStore } from "../../state/auth";
-import { claudeStore, openSignIn, sendAgain, sendMessage, type ChatItem } from "../../state/claude";
+import { claudeStore, isOpenQuestion, openSignIn, sendAgain, sendMessage, type ChatItem } from "../../state/claude";
 import { openReview } from "../../state/reviews";
 import { Markdown } from "../common/Markdown";
 import { openProjectPath } from "../common/openPath";
@@ -28,20 +28,13 @@ import {
 } from "../icons";
 import { AttachmentChip, Picture } from "./Attachments";
 import { ApprovalDecision, PlanDecision } from "./Decision";
+import { mayTakeFocus } from "./focus";
 import { QuestionCard } from "./QuestionCard";
 import { ConversationScope, useRel, useRespond } from "./scope";
 import { diffStat, formatDuration, ToolInputView, TodoFromInput, useNow, CodeBox } from "./ToolViews";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 type PermissionItem = Extract<ChatItem, { kind: "permission" }>;
-
-/** Whether a new prompt may take the keyboard: only if nobody is typing. A key
- *  press meant for the editor must never approve a command. */
-function mayTakeFocus() {
-  const el = document.activeElement;
-  if (!el || el === document.body) return true;
-  return !!el.closest(".claude-panel") && !claudeStore.get().draft;
-}
 
 function ToolIcon({ name }: { name: string }) {
   switch (name) {
@@ -317,7 +310,7 @@ function ToolCard({ item, childItems, permission }: { item: ToolItem; childItems
 }
 
 function PermissionCard({ item }: { item: PermissionItem }) {
-  if (item.toolName === "AskUserQuestion") return <QuestionCard item={item} />;
+  if (item.toolName === "AskUserQuestion" && (item.status !== "pending" || isOpenQuestion(item))) return <QuestionCard item={item} />;
   if (item.toolName === "ExitPlanMode") return <PlanCard item={item} />;
   return <ApprovalCard item={item} />;
 }

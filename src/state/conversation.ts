@@ -9,7 +9,7 @@
 import { attachmentLabel, attachmentText, sameAttachment, type Attachment } from "../lib/attachments";
 import { Channel, errorMessage, ipc, type ClaudeEvent } from "../lib/ipc";
 import type { ClaudeModel } from "../lib/models";
-import { changesPackages, modifiedPath, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
+import { changesPackages, modifiedPath, questionsFrom, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
 import { basename, relative } from "../lib/paths";
 import { onDiskChange } from "./editor";
 import { performIdeAction } from "./ideActions";
@@ -212,6 +212,10 @@ export function awaitedInput(s: Pick<ConversationState, "awaitingPermission" | "
   const first = s.items.find((it) => it.kind === "permission" && it.status === "pending");
   return first?.kind === "permission" && first.toolName === "AskUserQuestion" ? "answer" : "approval";
 }
+
+/** Questions from Claude that wait for an answer. */
+export const isOpenQuestion = (it: ChatItem): boolean =>
+  it.kind === "permission" && it.status === "pending" && it.toolName === "AskUserQuestion" && questionsFrom(it.input).length > 0;
 
 /** How a conversation's last turn stands. `live` is the state of its session, if it has one. */
 export function conversationStatus(list: ChatItem[], live?: { phase: Phase; awaiting: boolean }): ConversationStatus {

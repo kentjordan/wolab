@@ -194,6 +194,19 @@ export function questionsFrom(input: ToolInput): Question[] {
     }));
 }
 
+/** What a question asks, for its heading, and what Claude says around that. */
+export function splitQuestion(text: string): { ask: string; context: string } {
+  const whole = text.trim();
+  // Sentences end before a capital letter or a number, but not after "e.g." and the like.
+  const sentences = whole
+    .replace(/(\S*[.!?]["”’)]*)\s+(?=["“‘(]?[\p{Lu}\d])/gu, (space, word: string) => (/^\W*(e\.g|i\.e|vs|etc|approx|incl|no)\.$/i.test(word) ? space : `${word}\n`))
+    .split(/\s*\n\s*/);
+  const asks = sentences.filter((s) => /\?["”’)]*$/.test(s));
+  const [ask] = asks;
+  const complete = asks.length === 1 && ask.split("(").length === ask.split(")").length;
+  return complete ? { ask, context: sentences.filter((s) => s !== ask).join(" ") } : { ask: whole, context: "" };
+}
+
 /** Flatten a tool_result content payload to text. */
 export function resultText(content: unknown): string {
   if (typeof content === "string") return content;

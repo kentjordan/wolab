@@ -68,7 +68,7 @@ function DashboardPanel() {
           if (e.key !== "Escape") return;
           e.stopPropagation();
           // While typing an answer, Esc only leaves the text field.
-          if (e.target instanceof HTMLInputElement) ref.current?.focus();
+          if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type === "text")) ref.current?.focus();
           else close();
         }}
       >

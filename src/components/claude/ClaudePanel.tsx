@@ -13,6 +13,7 @@ import {
   entryStatus,
   historyStore,
   interrupt,
+  isOpenQuestion,
   listHistory,
   loadClaudeInfo,
   newChat,
@@ -25,6 +26,7 @@ import {
   type ChatItem,
   type ConversationEntry,
   type ConversationStatus,
+  type PermissionItem,
 } from "../../state/claude";
 import { projectStore } from "../../state/project";
 import { storage } from "../../lib/store";
@@ -49,6 +51,7 @@ import { ClaudeMark } from "./ClaudeMark";
 import { Composer } from "./Composer";
 import { shortDate } from "./dates";
 import { focusComposer } from "./focus";
+import { QuestionSheet } from "./QuestionCard";
 import { SignIn } from "./SignIn";
 import { TodoList } from "./ToolViews";
 import {
@@ -232,7 +235,7 @@ export function ClaudePanel() {
           <TodoBar />
           <MessageList />
           <TroubleNotice />
-          <Composer />
+          <Prompt />
         </>
       )}
       {dragOver && <DropZone onDone={() => setDragOver(false)} />}
@@ -524,6 +527,7 @@ function MessageList() {
       else if (it.status !== "pending") permissions.set(it.toolUseId, it.status);
     }
     for (const it of items) {
+      if (isOpenQuestion(it)) continue; // see Prompt
       if (it.kind === "permission" && it.toolUseId && permissions.has(it.toolUseId)) continue;
       if (it.kind === "tool" && questions.has(it.id)) continue;
       const parent = "parent" in it ? it.parent : null;
@@ -592,6 +596,23 @@ function MessageList() {
         )}
       </div>
     </div>
+  );
+}
+
+const NOTHING: ChatItem[] = [];
+
+/** The message box. A question takes its place, unless there is something in it. */
+function Prompt() {
+  const items = useStore(claudeStore, (s) => (s.awaitingPermission ? s.items : NOTHING));
+  const filled = useStore(claudeStore, (s) => !!s.draft || s.attachments.length > 0);
+  const [filledFor, setFilledFor] = useState<string>();
+  const first = items.find((it): it is PermissionItem => isOpenQuestion(it));
+  if (first && filled && filledFor !== first.id) setFilledFor(first.id);
+  return (
+    <>
+      {first && <QuestionSheet key={first.id} item={first} />}
+      {(!first || filledFor === first.id) && <Composer />}
+    </>
   );
 }
 
