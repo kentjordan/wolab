@@ -23,7 +23,7 @@ export function ApprovalDecision({ id, suggestions, respond, takeFocus }: Props 
         </button>
       )}
       <button className="btn small primary" autoFocus={takeFocus} onClick={() => respond(id, "allow")}>
-        Allow
+        Allow once
       </button>
     </div>
   );

@@ -3511,18 +3511,21 @@ button.diffstat:hover:not(:disabled) {
 /* Permission prompts */
 .permission-card {
   border-radius: 8px;
-  border: 1px solid rgba(229, 180, 84, 0.45);
-  background: rgba(229, 180, 84, 0.06);
-  padding: 9px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.permission-card:not(.pending) {
-  border-color: var(--border);
-  background: var(--bg-elevated);
-  padding: 6px 10px;
+.permission-card.pending {
+  gap: 10px;
+  padding: 14px;
+  border-radius: calc(18px * var(--ask-round, 1));
+  border-color: color-mix(in oklab, var(--ask-faint) 35%, var(--bg-elevated));
+  color: var(--ask-ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
 .permission-head {
@@ -3533,17 +3536,38 @@ button.diffstat:hover:not(:disabled) {
 }
 
 .permission-head > svg {
-  color: var(--warning);
+  color: var(--text-faint);
   flex-shrink: 0;
 }
 
-.permission-card:not(.pending) .permission-head > svg {
-  color: var(--text-faint);
-}
-
-.permission-head > span:first-of-type {
+.permission-head > :is(h3, span:first-of-type) {
   flex: 1;
   min-width: 0;
+}
+
+.permission-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.permission-why {
+  margin: -5px 0 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ask-text);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.permission-card.pending > :is(.hl-code, .code-box, .diff-block, .plan-body) {
+  border: none;
+  border-radius: calc(12px * var(--ask-round, 1));
+  background: var(--fill);
 }
 
 .perm-target {
@@ -3570,8 +3594,16 @@ button.diffstat:hover:not(:disabled) {
   color: var(--danger);
 }
 
-.permission-body:empty {
-  display: none;
+.permission-card .text-input {
+  height: 28px;
+  padding: 0 13px;
+  border: none;
+  border-radius: calc(14px * var(--ask-round, 1));
+  background: var(--fill);
+}
+
+.permission-card .text-input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ask-fill) 50%, transparent);
 }
 
 .permission-actions {
@@ -3581,14 +3613,30 @@ button.diffstat:hover:not(:disabled) {
   gap: 6px;
 }
 
+/* The way out is on the left. */
+.permission-actions .btn:first-child {
+  margin-right: auto;
+}
+
 .permission-actions .btn {
   max-width: 100%;
+  height: 28px;
+  padding: 0 11px;
+  border: none;
+  border-radius: calc(14px * var(--ask-round, 1));
+  background: var(--fill);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.permission-actions .btn:hover:not(:disabled) {
+  background: var(--fill-more);
+}
+
 .permission-actions .btn.primary {
-  border-color: transparent;
   background: var(--ask-fill);
   color: var(--ask-on-fill);
 }
@@ -4163,6 +4211,17 @@ textarea.ask-option::placeholder {
 
 .permission-head > .btn {
   flex-shrink: 0;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: calc(12px * var(--ask-round, 1));
+  background: var(--fill);
+  color: inherit;
+  font-weight: 600;
+}
+
+.permission-head > .btn:hover {
+  background: var(--fill-more);
 }
 
 /* A plan or a change from Claude as an editor tab */
@@ -6466,7 +6525,7 @@ iframe.viz-frame:not(.fill) {
   padding-left: 0;
 }
 
-.chat-terminal .permission-card,
+.chat-terminal .permission-card:not(.pending),
 .chat-terminal .msg.notice {
   border-radius: 0;
   border-style: dashed;
@@ -6490,8 +6549,11 @@ iframe.viz-frame:not(.fill) {
   border-radius: 4px;
 }
 
-.chat-terminal :is(.ask, .read-request) {
+.chat-terminal :is(.ask, .read-request, .permission-card) {
   --ask-round: 0.2;
+}
+
+.chat-terminal :is(.ask, .read-request) {
   font-size: 12.5px;
 }
 
@@ -6501,7 +6563,7 @@ iframe.viz-frame:not(.fill) {
   letter-spacing: 0;
 }
 
-.chat-terminal :is(.ask-label, .ask-actions button, textarea.ask-option, .read-choice b) {
+.chat-terminal :is(.ask-label, .ask-actions button, textarea.ask-option, .read-choice b, .permission-head h3) {
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -6676,10 +6738,6 @@ iframe.viz-frame:not(.fill) {
   border: none;
   border-radius: 0;
   background: transparent;
-}
-
-.permission-card .hl-code {
-  background: var(--bg-editor);
 }
 
 

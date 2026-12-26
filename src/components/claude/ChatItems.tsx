@@ -1,5 +1,5 @@
 import { memo, useContext, useMemo, useState } from "react";
-import { EDIT_TOOLS, readableResult, toolTarget, toolVerb } from "../../lib/claudeTools";
+import { EDIT_TOOLS, purposeOf, readableResult, requestQuestion, toolTarget, toolVerb } from "../../lib/claudeTools";
 import { basename, dirname } from "../../lib/paths";
 import { useStore } from "../../lib/store";
 import { authStore } from "../../state/auth";
@@ -26,7 +26,7 @@ import { ApprovalDecision, PlanDecision } from "./Decision";
 import { mayTakeFocus } from "./focus";
 import { QuestionCard } from "./QuestionCard";
 import { ConversationScope, useRel, useRespond } from "./scope";
-import { CodeBox, diffStat, formatDuration, TodoFromInput, ToolIcon, ToolInputView, useNow } from "./ToolViews";
+import { CodeBox, diffStat, formatDuration, RequestSubject, TodoFromInput, ToolIcon, ToolInputView, useNow } from "./ToolViews";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 type PermissionItem = Extract<ChatItem, { kind: "permission" }>;
@@ -296,32 +296,37 @@ function ApprovalCard({ item }: { item: PermissionItem }) {
   const respond = useRespond();
   const scope = useContext(ConversationScope);
   const [takeFocus] = useState(mayTakeFocus);
-  const pending = item.status === "pending";
-  const target = toolTarget(item.toolName, item.input, rel);
-  return (
-    <div className={`permission-card ${item.status}`}>
-      <div className="permission-head">
-        <ShieldExclamationPoint size={14} />
-        <span>
-          {pending ? "Allow Claude to " : ""}
-          <b>{toolVerb(item.toolName, item.input).toLowerCase()}</b> {target && <span className="perm-target">{target}</span>}
-          {pending ? "?" : ""}
-        </span>
-        {!pending && <span className={`perm-status ${item.status}`}>{statusLabel(item.status)}</span>}
-        {EDIT_TOOLS.has(item.toolName) && (
-          <button className="btn tiny" onClick={() => void openReview(item.id, scope)} title="Show the whole change in the editor">
-            <Maximize2 size={11} /> Show the diff
-          </button>
-        )}
+  const { toolName, input } = item;
+  const diff = EDIT_TOOLS.has(toolName) && (
+    <button className="btn tiny" onClick={() => void openReview(item.id, scope)} title="Show the whole change in the editor">
+      <Maximize2 size={11} /> Show the diff
+    </button>
+  );
+  if (item.status !== "pending") {
+    const target = toolTarget(toolName, input, rel);
+    return (
+      <div className={`permission-card ${item.status}`}>
+        <div className="permission-head">
+          <ShieldExclamationPoint size={14} />
+          <span>
+            <b>{toolVerb(toolName, input)}</b> {target && <span className="perm-target">{target}</span>}
+          </span>
+          <span className={`perm-status ${item.status}`}>{statusLabel(item.status)}</span>
+          {diff}
+        </div>
       </div>
-      {pending && (
-        <>
-          <div className="permission-body">
-            <ToolInputView name={item.toolName} input={item.input} />
-          </div>
-          <ApprovalDecision id={item.id} suggestions={item.suggestions} respond={respond} takeFocus={takeFocus} />
-        </>
-      )}
+    );
+  }
+  const purpose = purposeOf(toolName, input);
+  return (
+    <div className="permission-card pending">
+      <div className="permission-head">
+        <h3>{requestQuestion(toolName, input, rel)}</h3>
+        {diff}
+      </div>
+      {purpose && <p className="permission-why">{purpose}</p>}
+      <RequestSubject name={toolName} input={input} />
+      <ApprovalDecision id={item.id} suggestions={item.suggestions} respond={respond} takeFocus={takeFocus} />
     </div>
   );
 }
@@ -350,9 +355,15 @@ function PlanCard({ item }: { item: PermissionItem }) {
   return (
     <div className={`permission-card plan ${item.status}`}>
       <div className="permission-head">
-        <ListTodo size={14} />
-        <span>Proposed plan</span>
-        {!pending && <span className={`perm-status ${item.status}`}>{item.status === "denied" ? "Revising" : statusLabel(item.status)}</span>}
+        {pending ? (
+          <h3>Approve this plan?</h3>
+        ) : (
+          <>
+            <ListTodo size={14} />
+            <span>Proposed plan</span>
+            <span className={`perm-status ${item.status}`}>{item.status === "denied" ? "Revising" : statusLabel(item.status)}</span>
+          </>
+        )}
         <button className="btn tiny" onClick={() => void openReview(item.id, scope)} title="Show the plan at full size in the editor">
           <Maximize2 size={11} /> Open in editor
         </button>
