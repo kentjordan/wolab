@@ -378,6 +378,7 @@ class Kernel:
         self.language = ""
         self.version = ""
         self.ws = None
+        self.opening: asyncio.Task | None = None  # connecting to it, until it is ready
         self.reader: asyncio.Task | None = None
         self.recovery: asyncio.Task | None = None
         self.closing = False
@@ -395,6 +396,7 @@ class Kernel:
         emit({"event": event, "key": self.key, **data})
 
     async def start(self, kernel_name: str) -> dict:
+        self.check_open()
         path = self.server.notebook_path(self.key)
         self.event("status", state="starting")
         sessions = await self.server.api("GET", "/api/sessions") or []
@@ -408,14 +410,28 @@ class Kernel:
         self.kernel_id = model["kernel"]["id"]
         self.kernel_name = model["kernel"].get("name") or kernel_name
         try:
-            await self.connect()
-            await self.wait_ready(90)
-        except Exception:
+            self.check_open()
+            self.opening = asyncio.create_task(self.open())
+            await self.opening
+            self.check_open()
+        except (Exception, asyncio.CancelledError) as e:
+            stopped = self.closing
             await self.shutdown()
+            if stopped:
+                raise RpcError("The kernel was shut down.", "STOPPED") from e
             raise
-        await self.prepare()
         self.event("status", state="busy" if not self.owned and model["kernel"].get("execution_state") == "busy" else "idle")
         return {"kernel": self.kernel_name, "language": self.language, "version": self.version, "attached": not self.owned}
+
+    def check_open(self) -> None:
+        """Whoever shuts a kernel down doesn't have to wait until it has started."""
+        if self.closing:
+            raise RpcError("The kernel was shut down.", "STOPPED")
+
+    async def open(self) -> None:
+        await self.connect()
+        await self.wait_ready(90)
+        await self.prepare()
 
     async def connect(self) -> None:
         base = "ws" + self.server.url[len("http") :]
@@ -664,11 +680,14 @@ class Kernel:
     async def shutdown(self, end_session: bool = True) -> None:
         self.closing = True
         self.abort_pending()
+        if self.opening is not None:
+            self.opening.cancel()
         if end_session and self.owned and self.session_id:
             try:
                 kernel = await self.server.api("GET", f"/api/kernels/{self.kernel_id}", timeout=10) or {}
                 # Someone else (JupyterLab in a browser) is using this kernel too: leave it.
-                if int(kernel.get("connections") or 0) <= (1 if self.ws is not None else 0):
+                # One connection is ours, even if it was only being made.
+                if int(kernel.get("connections") or 0) <= 1:
                     await self.server.api("DELETE", f"/api/sessions/{self.session_id}", timeout=20)
             except RpcError:
                 pass
@@ -689,6 +708,7 @@ class Host:
     def __init__(self) -> None:
         self.server: Server | None = None
         self.kernels: dict[str, Kernel] = {}
+        self.starting: dict[str, Kernel] = {}
         self.lock = asyncio.Lock()  # one server change at a time
 
     def get(self, key: str) -> Kernel:
@@ -728,7 +748,7 @@ class Host:
 
     async def drop_server(self) -> None:
         s, self.server = self.server, None
-        kernels, self.kernels = list(self.kernels.values()), {}
+        kernels, self.kernels = [*self.kernels.values(), *self.starting.values()], {}
         if s is None:
             return
         # Our own server ends its kernels itself; elsewhere we end what we started.
@@ -744,7 +764,7 @@ class Host:
             return
         s.closing = True
         self.server = None
-        kernels, self.kernels = list(self.kernels.values()), {}
+        kernels, self.kernels = [*self.kernels.values(), *self.starting.values()], {}
         await asyncio.gather(*(k.shutdown(end_session=False) for k in kernels), return_exceptions=True)
         shutil.rmtree(s.dir, ignore_errors=True)
         emit({"event": "server", "state": "stopped", "error": "The Jupyter server stopped unexpectedly.\n" + "\n".join(s.log[-8:])})
@@ -770,9 +790,17 @@ class Host:
                     k.ended()
 
     async def start(self, key: str, kernel: str | None) -> dict:
-        server = self.server
-        if server is None:
+        if self.server is None:
             raise RpcError("The Jupyter server is not running", "NO_SERVER")
+        k = self.starting[key] = Kernel(self.server, key)
+        try:
+            return await self.launch(k, kernel)
+        finally:
+            if self.starting.get(key) is k:
+                del self.starting[key]
+
+    async def launch(self, k: Kernel, kernel: str | None) -> dict:
+        server, key = k.server, k.key
         old = self.kernels.pop(key, None)
         if old is not None:
             await old.shutdown()
@@ -787,7 +815,6 @@ class Host:
                 if "No module named" in out and "ipykernel" in out:
                     raise RpcError(f"ipykernel is not installed for {server.python}", "NO_IPYKERNEL")
                 raise RpcError(f"Cannot run {server.python}: {out.strip()[-400:]}", "PYTHON_ERROR")
-        k = Kernel(server, key)
         info = await k.start(name)
         self.kernels[key] = k
         info["display_name"] = next((s["display_name"] for s in specs["kernelspecs"] if s["name"] == info["kernel"]), info["kernel"])
@@ -798,6 +825,7 @@ class Host:
         if self.server is None:
             return {"sessions": []}
         ours = {k.kernel_id: k.key for k in self.kernels.values()}
+        starting = {self.server.notebook_path(k.key): k.key for k in self.starting.values()}
         sessions = []
         for s in await self.server.api("GET", "/api/sessions", timeout=15) or []:
             kernel = s.get("kernel") or {}
@@ -810,7 +838,7 @@ class Host:
                     "kernel": kernel.get("name"),
                     "state": kernel.get("execution_state"),
                     "connections": kernel.get("connections"),
-                    "key": ours.get(kernel.get("id")),
+                    "key": ours.get(kernel.get("id")) or starting.get(s.get("path")),
                 }
             )
         return {"sessions": sessions}
@@ -856,7 +884,7 @@ class Host:
                     self.kernels[p["new_key"]] = k
                     await k.rename(p["new_key"])
             elif method == "shutdown":
-                k = self.kernels.pop(p["key"], None)
+                k = self.kernels.pop(p["key"], None) or self.starting.get(p["key"])
                 if k is not None:
                     await k.shutdown()
             else:

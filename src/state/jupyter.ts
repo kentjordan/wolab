@@ -25,7 +25,7 @@ import { createStore, type Store } from "../lib/store";
 import { agentActivity, currentAuthor, nameAuthor } from "./agentActivity";
 import { editorStore } from "./editor";
 import { HostError, hostRunning, listenToHost, rpc } from "./jupyterHost";
-import { ensureJupyterServer, jupyterServerStore, reportServerFailure, resetJupyterServer, serverHooks } from "./jupyterServer";
+import { ensureJupyterServer, jupyterServerStore, refreshRunningKernels, reportServerFailure, resetJupyterServer, serverHooks } from "./jupyterServer";
 import { projectStore } from "./project";
 import { setUpPython } from "./pythonSetup";
 import { confirmDialog, notify, notifyDeleted } from "./ui";
@@ -99,6 +99,8 @@ export class JupyterSession {
   private closed = false;
   private settling: number | undefined;
   private kernelStart: Promise<boolean> | null = null;
+  /** Shut down while it was still starting. */
+  private unwanted = false;
   /** The kernel ended with the server: start it again when the server is back. */
   private resumeKernel = false;
 
@@ -425,14 +427,20 @@ export class JupyterSession {
   ensureKernel(): Promise<boolean> {
     const k = this.state.kernel;
     if (k === "idle" || k === "busy") return Promise.resolve(true);
-    if (this.kernelStart) return this.kernelStart;
-    this.resumeKernel = false;
+    if (this.kernelStart) return this.unwanted ? this.kernelStart.then(() => this.ensureKernel()) : this.kernelStart;
+    this.resumeKernel = this.unwanted = false;
+    const checkWanted = () => {
+      if (this.unwanted) throw new HostError("The kernel was shut down.", "STOPPED");
+    };
     this.kernelStart = (async () => {
       this.set({ kernel: "starting", kernelError: null });
       try {
         await ensureJupyterServer();
+        checkWanted();
         const info = await rpc<KernelInfo>("start", { key: this.path, kernel: this.kernelName });
+        checkWanted();
         this.set((s) => ({ kernel: s.kernel === "busy" ? "busy" : "idle", kernelInfo: info }));
+        void refreshRunningKernels();
         return true;
       } catch (err) {
         const code = err instanceof HostError ? err.code : undefined;
@@ -470,9 +478,11 @@ export class JupyterSession {
 
   async shutdownKernel() {
     this.resumeKernel = false;
+    this.unwanted = !!this.kernelStart;
     this.set({ kernel: "off", kernelError: null, kernelNotice: null });
     this.finishAll();
     if (hostRunning()) await rpc("shutdown", { key: this.path }).catch(() => undefined);
+    await refreshRunningKernels();
   }
 
   /** Run cells in order; resolves when all of them finished. */
