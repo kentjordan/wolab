@@ -7742,7 +7742,6 @@ button.cc-chip-label:hover {
 .setup-foot progress::-webkit-progress-value {
   background: var(--accent);
   border-radius: 3px;
-  transition: inline-size 0.2s;
 }
 
 /* ==========================================================================
