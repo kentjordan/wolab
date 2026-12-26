@@ -130,15 +130,20 @@ export async function startJupyterServer() {
   }
 }
 
-export async function stopJupyterServer() {
-  serverChanged({ status: "stopped" });
+async function endServer(state: Partial<JupyterServerState>) {
+  serverChanged(state);
   serverHooks.stopped();
   if (hostRunning()) await rpc("server_stop").catch(() => undefined);
 }
 
-export async function restartJupyterServer() {
-  await stopJupyterServer();
-  await startJupyterServer();
+export const stopJupyterServer = () => endServer({ status: "stopped" });
+
+/** End the server and start again, unless it was stopped meanwhile. */
+export async function restartJupyterServer(external = jupyterServerStore.get().external) {
+  const ended = endServer({ status: "starting", external });
+  const at = epoch;
+  await ended;
+  if (at === epoch) await startJupyterServer();
 }
 
 /** Use a server that is already running somewhere. Throws when it can't be used;
@@ -159,9 +164,7 @@ export async function connectJupyterServer(url: string, rootDir: string | null =
 export async function useProjectJupyterServer() {
   const { root } = projectStore.get();
   if (root) storage.remove(externalKey(root));
-  await stopJupyterServer();
-  jupyterServerStore.set({ external: null });
-  await startJupyterServer();
+  await restartJupyterServer(null);
 }
 
 /** A request failed because the server can't be reached any more. */
