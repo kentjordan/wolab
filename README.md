@@ -97,7 +97,8 @@ src-tauri/src/                Rust backend
   agents.rs                   finds the AI agent that changed a file
   python.rs, setup.rs         finding interpreters, creating environments, installing packages
   sidecar.rs, setup_window.rs the Python helpers; the window that installs what they need
-  window.rs, recent.rs        small window for the start screen; what it says about a project
+  window.rs, recent.rs        sizes of the window for the start screen and a project; what the
+                              start screen says about a project
   templates.rs                new projects
 src-tauri/templates/          their files for AI agents (AGENTS.md, CLAUDE.md, .claude/)
 src-tauri/resources/

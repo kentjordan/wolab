@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ipc } from "./lib/ipc";
 import { useStore } from "./lib/store";
+import { fitWindow } from "./lib/windowSize";
 import { closeTab, editorStore, saveAll, saveFile, setActive } from "./state/editor";
 import { projectStore, setInlineEdit } from "./state/project";
 import { setDashboard, setPanel, togglePanel, uiStore } from "./state/ui";
@@ -90,12 +90,11 @@ function useWindowSize(inProject: boolean) {
   const [size, setSize] = useState(inProject);
   useLayoutEffect(() => {
     let current = true;
-    void ipc
-      .fitWindow(inProject)
-      .catch(() => undefined)
-      .then(() => current && setSize(inProject));
+    const { done, stop } = fitWindow(inProject);
+    void done.then(() => current && setSize(inProject));
     return () => {
       current = false;
+      stop();
     };
   }, [inProject]);
   return size === inProject;

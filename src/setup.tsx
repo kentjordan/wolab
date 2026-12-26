@@ -9,6 +9,7 @@ import { CircleCheck, CircleX, FileCode, LoaderCircle, Table2 } from "./componen
 import { JupyterLogo } from "./components/logos";
 import { StartWindow } from "./components/StartWindow";
 import { Channel, errorMessage, ipc, type InstallEvent, type SetupStatus } from "./lib/ipc";
+import { fitWindow } from "./lib/windowSize";
 import "./styles.css";
 
 /** `size`: how much a new Mac downloads for it, in MB. */
@@ -37,7 +38,7 @@ function Setup() {
   }, []);
   const ready = status !== null;
   useLayoutEffect(() => {
-    if (ready) void ipc.fitWindow(false);
+    if (ready) return fitWindow(false).stop;
   }, [ready]);
   if (!status) return null;
 

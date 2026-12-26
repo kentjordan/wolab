@@ -38,8 +38,6 @@
         "height": 486,
         "center": true,
         "visible": false,
-        "resizable": false,
-        "maximizable": false,
         "theme": "Dark",
         "backgroundColor": "#141518",
         "titleBarStyle": "Overlay",

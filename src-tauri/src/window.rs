@@ -1,54 +1,92 @@
 //! The size of wolab's window: small while no project is open, like the start window of
-//! other Mac apps. The setup window has the same size, so one takes the place of the other.
+//! other Mac apps, and large with a project. The user can change both, and the page keeps
+//! them. The setup window is as small as the start screen, which takes its place.
 
 use std::sync::Mutex;
 
-use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 
-const START: LogicalSize<f64> = LogicalSize::new(830.0, 486.0);
-const PROJECT: LogicalSize<f64> = LogicalSize::new(1440.0, 900.0);
-const PROJECT_MIN: LogicalSize<f64> = LogicalSize::new(900.0, 560.0);
+/// The usual size and the smallest.
+const START: [LogicalSize<f64>; 2] =
+    [LogicalSize::new(830.0, 486.0), LogicalSize::new(740.0, 420.0)];
+const PROJECT: [LogicalSize<f64>; 2] =
+    [LogicalSize::new(1440.0, 900.0), LogicalSize::new(900.0, 560.0)];
 
-/// Where the window was with the last project, and how large.
-static BEFORE: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>> = Mutex::new(None);
+/// What wolab's window is for right now, and where it was with the start screen and with
+/// a project since wolab was started.
+static MAIN: Mutex<Main> = Mutex::new(Main {
+    project: None,
+    places: [None; 2],
+});
 
-/// Make the window as large as a project needs it, or as small as the start screen is.
-/// Windows are created hidden: this also shows them, as soon as their page is there.
-#[tauri::command]
-pub fn fit_window(window: WebviewWindow, project: bool) -> Result<(), String> {
-    fit(&window, project).map_err(|e| e.to_string())
+struct Main {
+    project: Option<bool>,
+    places: [Option<PhysicalPosition<i32>>; 2],
 }
 
-fn fit(window: &WebviewWindow, project: bool) -> tauri::Result<()> {
+/// Make the window as large as it was with a project, or as small as with the start screen.
+/// Windows are created hidden: this also shows them, as soon as their page is there.
+#[tauri::command]
+pub fn fit_window(
+    window: WebviewWindow,
+    project: bool,
+    size: Option<(f64, f64)>,
+) -> Result<(), String> {
+    fit(&window, project, size).map_err(|e| e.to_string())
+}
+
+fn fit(window: &WebviewWindow, project: bool, size: Option<(f64, f64)>) -> tauri::Result<()> {
     let visible = window.is_visible()?;
-    // Only the small one has a fixed size.
-    let is_small = !window.is_resizable()?;
-    if project && is_small {
-        window.set_resizable(true)?;
-        window.set_min_size(Some(PROJECT_MIN))?;
-        if let Some((place, size)) = *BEFORE.lock().unwrap() {
-            window.set_size(size)?;
-            window.set_position(place)?;
-        } else {
-            let screen = window.current_monitor()?.map(|m| {
-                let area = m.work_area().size.to_logical::<f64>(m.scale_factor());
-                LogicalSize::new(PROJECT.width.min(area.width), PROJECT.height.min(area.height))
-            });
-            window.set_size(screen.unwrap_or(PROJECT))?;
-            window.center()?;
+    let mut place = None;
+    if window.label() == "main" {
+        let mut main = MAIN.lock().unwrap();
+        // The page was only loaded again.
+        if visible && main.project == Some(project) {
+            return Ok(());
         }
-    } else if !project && !(is_small && visible) && !window.is_fullscreen()? {
-        if visible {
-            *BEFORE.lock().unwrap() = Some((window.outer_position()?, window.inner_size()?));
+        if visible && let Some(before) = main.project {
+            main.places[usize::from(before)] = Some(window.outer_position()?);
         }
-        window.set_min_size(None::<LogicalSize<f64>>)?;
-        window.set_resizable(false)?;
-        window.set_size(START)?;
-        window.center()?;
+        main.project = Some(project);
+        place = main.places[usize::from(project)];
+        // The start screen takes the place of the setup.
+        if !visible && !project && let Some(setup) = window.get_webview_window("setup") {
+            place = Some(setup.outer_position()?);
+        }
+    }
+    let [usual, least] = if project { PROJECT } else { START };
+    window.set_min_size(Some(least))?;
+    // The full screen stays as it is.
+    if !window.is_fullscreen()? {
+        let (mut width, mut height) = size.unwrap_or((usual.width, usual.height));
+        if let Some(screen) = window.current_monitor()? {
+            let area = screen.work_area().size.to_logical::<f64>(screen.scale_factor());
+            (width, height) = (width.min(area.width), height.min(area.height));
+        }
+        let size = LogicalSize::new(width.max(least.width), height.max(least.height));
+        window.set_size(size)?;
+        match place {
+            Some(place) if is_on_screen(window, place)? => window.set_position(place)?,
+            _ => window.center()?,
+        }
     }
     if !visible {
         window.show()?;
         window.set_focus()?;
     }
     Ok(())
+}
+
+/// Whether the window can be reached there: the screen may have been unplugged since.
+fn is_on_screen(window: &WebviewWindow, place: PhysicalPosition<i32>) -> tauri::Result<bool> {
+    let size = window.outer_size()?;
+    Ok(window.available_monitors()?.iter().any(|screen| {
+        let area = screen.work_area();
+        let right = area.position.x + area.size.width as i32;
+        let bottom = area.position.y + area.size.height as i32;
+        place.x + size.width as i32 > area.position.x + 100
+            && place.x < right - 100
+            && place.y >= area.position.y
+            && place.y < bottom - 50
+    }))
 }
