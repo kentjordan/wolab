@@ -57,7 +57,10 @@ async function colorizeLines(code: string, language: string, theme: string): Pro
   if (hit) return hit;
   monaco.editor.setTheme(theme === "light" ? "agentic-light" : "agentic-dark");
   const html = await monaco.editor.colorize(code, language, { tabSize: 4 });
-  const lines = html.replace(/<br\s*\/?>\s*$/i, "").split(/<br\s*\/?>/i);
+  // Monaco writes no-break spaces: a long command would wrap only at its hyphens.
+  let spaced = html.replace(/<br\s*\/?>\s*$/i, "").replace(/&#160;|&nbsp;|\u00a0/g, " ");
+  if (language === "shell") spaced = spaced.replace(/[^\s<>]+/g, (word) => (word.includes("-") && word.length < 40 ? `<span class="hl-whole">${word}</span>` : word));
+  const lines = spaced.split(/<br\s*\/?>/i);
   if (cache.size > 300) cache.delete(cache.keys().next().value as string);
   cache.set(key, lines);
   return lines;

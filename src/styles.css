@@ -6172,6 +6172,11 @@ iframe.viz-frame:not(.fill) {
   white-space: pre;
 }
 
+/* An option, a date or a file name moves to the next line in one piece. */
+.hl-whole {
+  white-space: nowrap;
+}
+
 .hl-gutter {
   flex-shrink: 0;
   width: 16px;
