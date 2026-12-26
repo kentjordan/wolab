@@ -726,13 +726,16 @@ export async function signOut() {
     "Sign Out",
     true,
   );
-  if (!ok) return;
-  await Promise.all([...live.values()].map((c) => c.stop()));
+  if (!ok || authStore.get().signingOut) return;
+  authStore.set({ signingOut: true });
   try {
+    await Promise.all([...live.values()].map((c) => c.stop()));
     await removeSignIn();
     notify("success", "Signed out of Claude Code");
   } catch (err) {
     notify("error", "Could not sign out of Claude Code", errorMessage(err));
+  } finally {
+    authStore.set({ signingOut: false });
   }
 }
 

@@ -140,6 +140,7 @@ function ClaudeStatus() {
   const info = useStore(claudeStore, (s) => s.info);
   const signedIn = useStore(authStore, (s) => s.signedIn);
   const account = useStore(authStore, (s) => s.account);
+  const signingOut = useStore(authStore, (s) => s.signingOut);
   if (!info) return <div className="env-check">Checking for Claude Code…</div>;
   if (!info.runtime)
     return (
@@ -173,10 +174,16 @@ function ClaudeStatus() {
     <div className="env-check" title={account.email ?? undefined}>
       <CircleCheck size={13} className="ok" />
       <span>Signed in to Claude Code · {planLabel(account)}</span>
-      {canSignOut(account) && (
-        <button className="link-btn" onClick={() => void signOut()}>
-          Sign out
-        </button>
+      {signingOut ? (
+        <span className="env-check-busy">
+          <LoaderCircle size={12} className="spin" /> Signing out…
+        </span>
+      ) : (
+        canSignOut(account) && (
+          <button className="link-btn" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        )
       )}
     </div>
   );

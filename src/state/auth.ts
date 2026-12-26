@@ -40,6 +40,8 @@ interface AuthState {
   error: string | null;
   /** The sign-in screen is open as a dialog. */
   dialog: boolean;
+  /** Signing out is under way. */
+  signingOut: boolean;
   /** Counts sign-ins and sign-outs made here. Sessions only read the credentials when they start. */
   changes: number;
 }
@@ -50,6 +52,7 @@ export const authStore = createStore<AuthState>({
   attempt: null,
   error: null,
   dialog: false,
+  signingOut: false,
   changes: 0,
 });
 

@@ -5130,6 +5130,13 @@ textarea.ask-option::placeholder {
   margin-left: 4px;
 }
 
+.env-check-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+}
+
 .env-check code {
   font-size: 11px;
 }
