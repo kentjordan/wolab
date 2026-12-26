@@ -53,6 +53,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "copyright": "© 2026 Kent John Jordan",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -66,7 +67,8 @@
       "files": {
         "Helpers/uv": "binaries/uv",
         "Helpers/uvx": "binaries/uvx",
-        "Resources/uv-LICENSE.txt": "resources/uv-LICENSE.txt"
+        "Resources/uv-LICENSE.txt": "resources/uv-LICENSE.txt",
+        "Resources/Credits.rtf": "resources/Credits.rtf"
       }
     }
   }

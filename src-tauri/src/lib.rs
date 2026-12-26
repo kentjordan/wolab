@@ -189,13 +189,19 @@ fn quit_app(app: AppHandle) {
 /// Quit is routed through the frontend to confirm unsaved changes.
 #[cfg(target_os = "macos")]
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    use tauri::menu::{AboutMetadata, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
     let setup = MenuItemBuilder::with_id("setup", "Setup…").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Quit wolab")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
+    // The rest is in the bundle: icon, version, copyright and Credits.rtf. This only leaves
+    // out the number that macOS adds in brackets, which is the version again.
+    let about = AboutMetadata {
+        short_version: Some(String::new()),
+        ..Default::default()
+    };
     let app_menu = SubmenuBuilder::new(app, "wolab")
-        .about(None)
+        .about(Some(about))
         .separator()
         .item(&setup)
         .separator()
