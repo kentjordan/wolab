@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "../../lib/store";
 import { closeContextMenu, dismissToast, uiStore, type DialogRequest } from "../../state/ui";
 import { CircleCheck, CircleExclamationPoint, Info, TriangleExclamationPoint, X } from "../icons";
@@ -141,10 +141,19 @@ const TOAST_ICON = {
   error: CircleExclamationPoint,
 };
 
+/** Notices leave the Claude panel free: its message box is where they show otherwise. */
+function besideClaude(): CSSProperties {
+  const panel = document.querySelector(".claude-panel:is(.dock-right, .dock-bottom)");
+  if (!panel) return {};
+  const { left, top } = panel.getBoundingClientRect();
+  return panel.matches(".dock-right") ? { right: window.innerWidth - left + 14 } : { bottom: window.innerHeight - top + 14 };
+}
+
 export function Toasts() {
   const toasts = useStore(uiStore, (s) => s.toasts);
+  const dashboard = useStore(uiStore, (s) => s.dashboard);
   return (
-    <div className="toasts">
+    <div className="toasts" style={dashboard ? undefined : besideClaude()}>
       {toasts.map((t) => {
         const Icon = TOAST_ICON[t.kind];
         return (
