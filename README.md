@@ -41,16 +41,28 @@ because macOS stores a web view's data per app.
 
 ## Release (macOS)
 
+This needs some preparation, but only once:
+
+- `rustup target add x86_64-apple-darwin`
+- a *Developer ID Application* certificate in the keychain. Xcode creates one under
+  Settings → Apple Accounts → Manage Certificates.
+- the login for Apple's notary service, also in the keychain:
+  `xcrun notarytool store-credentials wolab`. Leave the API key empty and use an
+  [app-specific password](https://support.apple.com/102654).
+
+Then, for each release:
+
 1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. `rustup target add x86_64-apple-darwin` (once), then `npm run dmg`. It makes one disk image
-   for Apple Silicon and Intel:
-   `src-tauri/target/universal-apple-darwin/release/bundle/wolab_<version>_universal.dmg`.
+2. `npm run dmg` makes one disk image for Apple Silicon and Intel, signed and notarized:
+   `src-tauri/target/universal-apple-darwin/release/bundle/wolab_<version>_universal.dmg`
+
+   Apple's check takes minutes, sometimes hours. It goes on if the wait is interrupted. Once
+   `xcrun notarytool history --keychain-profile wolab` says *Accepted*, finish with
+   `xcrun stapler staple <disk image>`.
 3. `gh release create v<version> <disk image>`
 
-wolab is signed ad hoc and not notarized, so macOS blocks a downloaded copy until it is
-allowed under System Settings → Privacy & Security. To avoid that, sign it with a
-*Developer ID Application* certificate (`signingIdentity` in `tauri.conf.json`) and
-[pass Apple's credentials to the build](https://v2.tauri.app/distribute/sign/macos/).
+An app from `npm run tauri build` alone is not notarized. macOS blocks a downloaded copy of
+it until it is allowed under System Settings → Privacy & Security.
 
 ## Architecture
 

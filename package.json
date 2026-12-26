@@ -10,7 +10,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "dmg": "tauri build --target universal-apple-darwin --bundles app && uvx dmgbuild@2.0.0 -s scripts/dmg.py wolab src-tauri/target/universal-apple-darwin/release/bundle/wolab_${npm_package_version}_universal.dmg",
+    "dmg": "sh scripts/dmg.sh",
     "lock:sidecars": "for f in src-tauri/resources/*.py; do uv lock --script \"$f\" --upgrade; done"
   },
   "dependencies": {
