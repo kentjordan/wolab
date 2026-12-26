@@ -28,10 +28,11 @@ import { QuickOpen, openQuickOpen } from "./components/QuickOpen";
 export default function App() {
   const root = useStore(projectStore, (s) => s.root);
   const theme = useStore(uiStore, (s) => s.theme);
+  const chatStyle = useStore(uiStore, (s) => s.chatStyle);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    Object.assign(document.documentElement.dataset, { theme, chatStyle });
+  }, [theme, chatStyle]);
 
   useEffect(() => {
     void restoreLastProject();

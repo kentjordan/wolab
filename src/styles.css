@@ -3030,7 +3030,8 @@ button.diffstat:hover:not(:disabled) {
   opacity: 1;
 }
 
-/* The shades of what Claude asks */
+/* What Claude asks for has the color of the chat style. The shades are the same
+   in all of them: a style sets their hue, how colorful they are, and an accent. */
 :root {
   --ask-hue: 46;
   --ask-chroma: 0.75;
@@ -3056,6 +3057,34 @@ button.diffstat:hover:not(:disabled) {
   --ask-text: oklch(0.377 calc(0.049 * var(--ask-chroma)) var(--ask-hue));
   --ask-faint: oklch(0.524 calc(0.047 * var(--ask-chroma)) var(--ask-hue));
   --ask-on-ink: #ffffff;
+}
+
+:root[data-chat-style="messages"] {
+  --ask-hue: 261;
+  --ask-chroma: 1;
+  --ask-accent: #007aff;
+}
+
+:root[data-chat-style="threads"] {
+  --ask-hue: 275;
+  --ask-chroma: 1;
+  --ask-accent: var(--accent);
+}
+
+:root[data-chat-style="terminal"] {
+  --ask-hue: 264;
+  --ask-chroma: 0.1;
+}
+
+:root[data-chat-style="paper"] {
+  --ask-hue: 75;
+  --ask-chroma: 0.25;
+}
+
+:root:is([data-chat-style="terminal"], [data-chat-style="paper"]) {
+  --ask-accent: var(--text-muted);
+  --ask-fill: var(--ask-ink);
+  --ask-on-fill: var(--ask-on-ink);
 }
 
 /* Claude asks to read files */
@@ -3234,6 +3263,16 @@ button.diffstat:hover:not(:disabled) {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.permission-actions .btn.primary {
+  border-color: transparent;
+  background: var(--ask-fill);
+  color: var(--ask-on-fill);
+}
+
+.permission-actions .btn.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ask-fill) 88%, var(--ask-on-fill));
 }
 
 /* Questions from Claude, one page each: a sheet along the bottom of the panel,
@@ -5966,6 +6005,26 @@ iframe.viz-frame:not(.fill) {
 
 .chat-terminal .cc-send {
   border-radius: 4px;
+}
+
+.chat-terminal :is(.ask, .read-request) {
+  --ask-round: 0.2;
+  font-size: 12.5px;
+}
+
+.chat-terminal :is(.ask-text, .read-request) h3 {
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+
+.chat-terminal :is(.ask-label, .ask-actions button, textarea.ask-option, .read-choice b) {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.chat-terminal :is(.read-request p, .read-choice span) {
+  font-size: 12px;
 }
 
 /* --- Paper: airy and document-like ------------------------------------- */
