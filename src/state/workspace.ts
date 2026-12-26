@@ -109,6 +109,8 @@ export async function closeProject() {
   await stopServer();
   resetMarimo();
   resetEditor();
+  const { root } = projectStore.get();
+  if (root) addRecent(root);
   resetProject();
   storage.remove("an.lastProject");
   await ipc.closeProject();

@@ -128,6 +128,18 @@ export interface SetupStatus {
 
 export type InstallEvent = { kind: "start"; id: string } | { kind: "progress"; bytes: number } | { kind: "done"; id: string };
 
+/** What the start screen shows about a project that was open before. */
+export interface ProjectSummary {
+  /** Null when the folder isn't there. */
+  kind: "marimo" | "jupyter" | "python" | "folder" | null;
+  /** "3.12" */
+  python: string | null;
+  venv: string | null;
+  packages: number;
+  /** The last change in its folder. */
+  changedMs: number | null;
+}
+
 export interface CreatedProject {
   root: string;
   /** The folder was created but its environment setup failed. */
@@ -150,6 +162,7 @@ export type JupyterHostEvent =
 export const ipc = {
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   closeProject: () => invoke<void>("close_project"),
+  projectSummary: (path: string) => invoke<ProjectSummary>("project_summary", { path }),
   jupyterStart: (onEvent: Channel<JupyterHostEvent>) => invoke<string>("jupyter_start", { onEvent }),
   jupyterSend: (message: string) => invoke<void>("jupyter_send", { message }),
   jupyterStop: () => invoke<void>("jupyter_stop"),

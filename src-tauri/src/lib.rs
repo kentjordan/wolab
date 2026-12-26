@@ -11,6 +11,7 @@ mod marimo;
 mod process;
 mod pty;
 mod python;
+mod recent;
 mod save_as;
 mod setup;
 mod setup_window;
@@ -292,6 +293,7 @@ pub fn run() {
             attachments::read_picture,
             attachments::dropped_paths,
             save_as::save_as,
+            recent::project_summary,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

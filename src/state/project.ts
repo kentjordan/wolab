@@ -24,6 +24,8 @@ interface ProjectState {
   showIgnored: boolean;
   showDotfiles: boolean;
   recent: string[];
+  /** path -> when it was last used, for the recent projects. */
+  usedAt: Record<string, number>;
 }
 
 export const projectStore = createStore<ProjectState>({
@@ -39,12 +41,19 @@ export const projectStore = createStore<ProjectState>({
   showIgnored: storage.get("an.showIgnored", false),
   showDotfiles: storage.get("an.showDotfiles", true),
   recent: storage.get<string[]>("an.recentProjects", []),
+  usedAt: storage.get<Record<string, number>>("an.recentUsedAt", {}),
 });
 
+/** When a project opens, and again when it closes. */
 export function addRecent(root: string) {
   const recent = [root, ...projectStore.get().recent.filter((r) => r !== root)].slice(0, 10);
+  const { usedAt: before } = projectStore.get();
+  const usedAt: Record<string, number> = {};
+  for (const r of recent) if (before[r]) usedAt[r] = before[r];
+  usedAt[root] = Date.now();
   storage.set("an.recentProjects", recent);
-  projectStore.set({ recent });
+  storage.set("an.recentUsedAt", usedAt);
+  projectStore.set({ recent, usedAt });
 }
 
 export function removeRecent(root: string) {
