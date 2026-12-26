@@ -17,7 +17,7 @@ export const TEMPLATE_ICON: Record<ProjectTemplate, ComponentType<{ size?: numbe
 };
 
 /** Middle-truncated path for narrow fields. */
-export function shortPath(p: string, max = 46) {
+function shortPath(p: string, max = 46) {
   const home = p.match(/^\/Users\/[^/]+/)?.[0];
   const shown = home ? "~" + p.slice(home.length) : p;
   return shown.length <= max ? shown : shown.slice(0, 14) + "…" + shown.slice(-(max - 15));

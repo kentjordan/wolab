@@ -5078,12 +5078,18 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 
 .start dl {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 9px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
   padding: 9px 0 11px;
   border-top: 1px solid var(--hair);
   font-size: 10px;
   line-height: 14px;
+}
+
+.start dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .start dt {
@@ -5091,10 +5097,20 @@ fieldset:disabled .start-card:not(:has(:checked)) {
 }
 
 .start dd {
-  text-align: right;
+  min-width: 0;
+  display: flex;
   white-space: nowrap;
+}
+
+/* The way to a folder gives way, its name stays whole. */
+.start dd > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.start dd > span:last-child {
+  flex: none;
+  max-width: 100%;
 }
 
 .start-more .pill {

@@ -13,7 +13,7 @@ import { projectStore, removeRecent } from "../state/project";
 import { setupStore } from "../state/setup";
 import { openContextMenu } from "../state/ui";
 import { openProject, pickAndOpenProject } from "../state/workspace";
-import { TEMPLATE_ICON, shortPath } from "./NewProject";
+import { TEMPLATE_ICON } from "./NewProject";
 import { StartWindow } from "./StartWindow";
 import { Folder, LoaderCircle } from "./icons";
 import { JupyterLogo, MarimoLogo } from "./logos";
@@ -100,6 +100,8 @@ function RecentProject({ path, selected, onSelect }: { path: string; selected: b
     };
   }, [path]);
 
+  const place = path.replace(/^\/Users\/[^/]+/, "~");
+  const slash = place.lastIndexOf("/");
   const gone = about?.kind === null;
   const Icon = KIND_ICON[about?.kind ?? "folder"];
   const python = about?.python && `Python ${about.python}`;
@@ -133,13 +135,19 @@ function RecentProject({ path, selected, onSelect }: { path: string; selected: b
         <div>
           <dl>
             {!gone && (
-              <>
+              <div>
                 <dt>Environment</dt>
                 <dd>{about?.venv ? `${about.venv}, ${about.packages} package${about.packages === 1 ? "" : "s"}` : about && "None yet"}</dd>
-              </>
+              </div>
             )}
-            <dt>Location</dt>
-            <dd title={path}>{shortPath(path, 29)}</dd>
+            <div title={path}>
+              <dt>Location</dt>
+              {/* The name of the folder stays readable, the way to it may be cut off. */}
+              <dd>
+                <span>{place.slice(0, slash)}</span>
+                <span>{place.slice(slash)}</span>
+              </dd>
+            </div>
           </dl>
           {gone ? (
             <button className="pill" onClick={() => removeRecent(path)}>
