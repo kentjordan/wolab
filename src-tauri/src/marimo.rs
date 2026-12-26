@@ -520,9 +520,11 @@ fn valid_id(id: &str) -> bool {
 pub struct CatalogEntry {
     id: String,
     path: String,
+    /// What its kernel is doing: "starting", "ready", "stopping" or "ended".
+    runtime: Option<String>,
 }
 
-/// Notebook ids for the files the server knows (ids change on every server start).
+/// The notebooks the server knows (their ids change on every server start).
 #[tauri::command]
 pub async fn marimo_catalog(state: State<'_, AppState>) -> Result<Vec<CatalogEntry>, String> {
     let (port, token) = api_target(&state)?;
@@ -532,22 +534,30 @@ pub async fn marimo_catalog(state: State<'_, AppState>) -> Result<Vec<CatalogEnt
             &format!("{API}/events"),
             &[("Authorization", format!("Bearer {token}"))],
         )?;
-        let mut out = Vec::new();
+        let mut out: Vec<CatalogEntry> = Vec::new();
         let started = Instant::now();
         while let Some(ev) = sse.next_event() {
-            if ev.event == "notebook"
-                && let Ok(v) = serde_json::from_str::<Value>(&ev.data)
-            {
-                let nb = v.get("notebook").unwrap_or(&v);
-                if let (Some(id), Some(path)) = (
-                    nb.get("id").and_then(Value::as_str),
-                    nb.get("path").and_then(Value::as_str),
-                ) {
-                    out.push(CatalogEntry {
-                        id: id.to_owned(),
-                        path: path.to_owned(),
-                    });
+            let data: Value = serde_json::from_str(&ev.data).unwrap_or_default();
+            let v = data.get(&ev.event).unwrap_or(&data);
+            let text = |at| v.pointer(at).and_then(Value::as_str).map(str::to_owned);
+            match ev.event.as_str() {
+                "notebook" => {
+                    if let (Some(id), Some(path)) = (text("/id"), text("/path")) {
+                        out.push(CatalogEntry {
+                            id,
+                            path,
+                            runtime: None,
+                        });
+                    }
                 }
+                // Comes after its notebook.
+                "runtime" => {
+                    let id = text("/notebook_id");
+                    if let Some(notebook) = out.iter_mut().find(|n| Some(&n.id) == id.as_ref()) {
+                        notebook.runtime = text("/state/status");
+                    }
+                }
+                _ => {}
             }
             if ev.event == "ready" || started.elapsed() > Duration::from_secs(20) {
                 break;

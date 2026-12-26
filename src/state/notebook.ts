@@ -12,7 +12,7 @@ import { createStore, type Store } from "../lib/store";
 import { extractPlotlyFigure, vizFromMarimoElement, vizFromMimeOutput, type VizSpec } from "../lib/viz";
 import { currentAuthor, nameAuthor } from "./agentActivity";
 import { editorStore } from "./editor";
-import { ensureServer, marimoStore } from "./marimo";
+import { ensureServer, kernelChanged, marimoStore } from "./marimo";
 import { projectStore } from "./project";
 import { notify, notifyDeleted } from "./ui";
 import { hasLiveViz, vizOnCellOutput } from "./viz";
@@ -485,6 +485,8 @@ export class NotebookSession {
       kernelError: failed ? (state.outcome.message ?? "The kernel stopped unexpectedly.") : null,
       ...(state?.status === "ended" ? { running: false } : {}),
     });
+    const { notebookId } = this.state;
+    if (notebookId) kernelChanged({ id: notebookId, path: this.path, runtime: state?.status ?? null });
   }
 
   /** Puts the notebook the server has sent on screen, in one step. */

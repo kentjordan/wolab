@@ -50,6 +50,16 @@ export interface PythonEnvInfo {
   uv: string | null;
 }
 
+/** A notebook that the marimo server knows. */
+export interface MarimoNotebook {
+  /** Only for as long as the server runs. */
+  id: string;
+  /** From the project's folder. */
+  path: string;
+  /** Its kernel, if it had one. */
+  runtime: "starting" | "ready" | "stopping" | "ended" | null;
+}
+
 /** A notebook file of the project. */
 export interface NotebookFile {
   path: string;
@@ -205,8 +215,7 @@ export const ipc = {
   marimoStop: () => invoke<void>("marimo_stop"),
   marimoStatus: () => invoke<MarimoInfo | null>("marimo_status"),
   marimoLog: () => invoke<string[]>("marimo_log"),
-  /** Notebook ids (per server run) for the project's marimo files; `path` is project-relative. */
-  marimoCatalog: () => invoke<{ id: string; path: string }[]>("marimo_catalog"),
+  marimoCatalog: () => invoke<MarimoNotebook[]>("marimo_catalog"),
   /** Call a marimo host-API notebook operation (path relative to /api/marimo/v1). */
   marimoApi: <T = unknown>(method: string, path: string, body?: unknown, idempotencyKey?: string) =>
     invoke<{ status: number; body: T }>("marimo_api", { method, path, body, idempotencyKey }),
