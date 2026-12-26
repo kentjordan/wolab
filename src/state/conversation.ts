@@ -9,7 +9,7 @@
 import { attachmentLabel, attachmentText, sameAttachment, type Attachment } from "../lib/attachments";
 import { Channel, errorMessage, ipc, type ClaudeEvent } from "../lib/ipc";
 import type { ClaudeModel } from "../lib/models";
-import { changesPackages, modifiedPath, questionsFrom, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
+import { changesPackages, currentTask, modifiedPath, questionsFrom, resultText, todosFrom, toolTarget, toolVerb, type Todo, type ToolInput } from "../lib/claudeTools";
 import { basename, relative } from "../lib/paths";
 import { onDiskChange } from "./editor";
 import { performIdeAction } from "./ideActions";
@@ -188,6 +188,7 @@ function onNextFrame(fn: () => void) {
 function describeTool(name: string, input: ToolInput, root: string) {
   // Claude describes its commands ("Run the tests"); that needs no "Run" in front.
   if (name === "Bash" && typeof input.description === "string" && input.description.trim()) return input.description.trim();
+  if (name === "TodoWrite") return currentTask(todosFrom(input)) ?? "Planning…";
   return `${toolVerb(name, input)} ${toolTarget(name, input, (p) => relative(root, p))}`.trim();
 }
 

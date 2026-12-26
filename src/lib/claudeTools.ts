@@ -179,6 +179,12 @@ export function todosFrom(input: ToolInput): Todo[] {
   return Array.isArray(input.todos) ? (input.todos as Todo[]) : [];
 }
 
+/** What Claude is at according to its list: "Reading the charts". */
+export function currentTask(todos: Todo[]): string | undefined {
+  const task = todos.find((t) => t.status === "in_progress");
+  return task && (task.activeForm || task.content);
+}
+
 export interface Question {
   question: string;
   /** Very short name of the question. */

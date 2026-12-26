@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { PATH_MIME, TAB_MIME } from "../../lib/dragTypes";
+import { currentTask } from "../../lib/claudeTools";
 import { ipc } from "../../lib/ipc";
 import { useStore } from "../../lib/store";
 import { authStore, canSignOut, planLabel } from "../../state/auth";
@@ -455,7 +456,6 @@ function TodoBar() {
   const todos = useStore(claudeStore, (s) => s.todos);
   const done = todos.filter((t) => t.status === "completed").length;
   if (!todos.length || done === todos.length) return null;
-  const current = todos.find((t) => t.status === "in_progress");
   return (
     <details className="todo-bar">
       <summary>
@@ -465,7 +465,7 @@ function TodoBar() {
         <span className="todo-count">
           {done}/{todos.length}
         </span>
-        <span className="todo-current">{current ? (current.activeForm ?? current.content) : "Planned tasks"}</span>
+        <span className="todo-current">{currentTask(todos) ?? "Planned tasks"}</span>
         <ChevronDown size={12} />
       </summary>
       <TodoList todos={todos} />
