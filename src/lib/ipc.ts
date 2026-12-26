@@ -185,6 +185,9 @@ export const ipc = {
   convertDocument: (path: string, to: "html" | "pdf") => invoke<string>("convert_document", { path, to }),
   savePicture: (bytes: Uint8Array, extension: string) => invoke<string>("save_picture", bytes, { headers: { extension } }),
   readPicture: (path: string) => invoke<ArrayBuffer>("read_picture", { path }),
+  /** Ask where to save a file, starting with a suggestion. Returns its path, or null if the user didn't want to. */
+  saveAs: (bytes: Uint8Array, suggested: string) =>
+    invoke<string | null>("save_as", bytes, { headers: { suggested: `file://${suggested.split("/").map(encodeURIComponent).join("/")}` } }),
   /** The agent that changed a file at `since` (ISO 8601) or later, as far as its own records show it. */
   agentThatChanged: (path: string, since: string) => invoke<Author>("agent_that_changed", { path, since }),
   /** Where the files are that are being dropped from another app. */

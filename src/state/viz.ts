@@ -1,8 +1,9 @@
 // In-app visualization windows: charts opened from notebook outputs (by the
 // user or by Claude) as movable, resizable workspace windows. A window bound to
 // a notebook cell stays live: when the cell re-runs, its chart refreshes.
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { errorMessage, ipc } from "../lib/ipc";
-import { basename, dirname, join, relative } from "../lib/paths";
+import { basename, dirname, extname, join, relative } from "../lib/paths";
 import { createStore } from "../lib/store";
 import { vizTitle, type VizSpec } from "../lib/viz";
 import { projectStore, refreshDir } from "./project";
@@ -147,6 +148,41 @@ export function vizOnPathRenamed(from: string, to: string) {
   vizStore.set((s) => ({
     windows: s.windows.map((w) => (w.source?.path === from ? { ...w, source: { ...w.source, path: to } } : w)),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Files that charts make when their own save button is clicked
+// ---------------------------------------------------------------------------
+
+/** What the chart libraries call the picture of a chart that has no name. */
+const UNNAMED = /^(newplot|visualization|bokeh_plot)?$/;
+
+function fileName(file: Blob, name: string, title: string) {
+  const kind = /^image\/(\w+)/.exec(file.type)?.[1].replace("jpeg", "jpg");
+  const ending = extname(name).replace("jpeg", "jpg");
+  const given = ending && (!kind || ending === kind) ? name.slice(0, name.lastIndexOf(".")) : name;
+  const text = (UNNAMED.test(given) ? title : given).replace(/[/:\\\s]+/g, " ").replace(/^[ .]+/, "").slice(0, 80).trim();
+  return `${text || "chart"}.${kind ?? (ending || "txt")}`;
+}
+
+let asking = false;
+let lastFolder: string | null = null;
+
+/** The frame of a chart can't save anything itself. So the user is asked where the file should go. */
+export async function saveFromFrame(file: Blob, name: string, title: string) {
+  if (asking) return;
+  asking = true;
+  try {
+    const folder = lastFolder ?? projectStore.get().root ?? "/";
+    const path = await ipc.saveAs(new Uint8Array(await file.arrayBuffer()), join(folder, fileName(file, name, title)));
+    if (!path) return;
+    lastFolder = dirname(path);
+    notify("success", `Saved ${basename(path)}`, `in ${lastFolder.replace(/^\/Users\/[^/]+/, "~")}`, 8000, { label: "Show in Finder", run: () => void revealItemInDir(path) });
+  } catch (err) {
+    notify("error", "The file could not be saved", errorMessage(err));
+  } finally {
+    asking = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
