@@ -1,18 +1,75 @@
 # wolab
 
-A desktop Python IDE (Tauri v2 + React) where you and Claude Code work on the same
-project: a code editor, marimo and Jupyter notebooks, an integrated terminal and a
-Claude Code agent, all operating on the real project files.
+**An agentic-first working environment for data, made for Mac.**
 
-## Requirements
+wolab puts notebooks, data files and Claude Code in one app. Claude Code works right inside it:
+it edits your notebooks, and every change shows up as a diff you accept or revert.
+Local-first, made for data professionals.
 
-- A Mac with Apple Silicon and macOS 13.3 or later. Nothing else has to be installed:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/claude-edits-notebook-dark.png">
+  <img src="docs/images/claude-edits-notebook-light.png" alt="Claude Code edits a marimo notebook in wolab; the changed cell shows a diff with Accept and Revert">
+</picture>
+
+## Features
+
+- **Claude Code, built in.** It reads, edits and runs your notebooks, and you review each change
+  in the cell. No extra AI subscription: it runs on the Claude plan you already have.
+- **Interactive charts** in marimo and Jupyter notebooks, with Plotly, Altair, Bokeh and
+  matplotlib. Pop any chart out into its own window; it follows its cell when that re-runs.
+- **Excel workbooks** open with their formats and formulas, no Excel needed. CSV, Parquet,
+  Arrow and JSON Lines files open as a table you can sort and filter.
+- **Databases.** Open SQLite and DuckDB files, browse their tables and run SQL right next to
+  your code.
+- **A new project in one click:** marimo, Jupyter or plain Python, each with its own
+  environment and instructions for AI agents.
+- **Python is built in.** wolab installs Python, Jupyter and Claude Code for you, and every
+  project gets its own `.venv`. Nothing to set up first.
+- A code editor (Monaco) and a terminal, all working on the real project files.
+
+<table>
+  <tr>
+    <td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chart-window-dark.png">
+  <img src="docs/images/chart-window-light.png" alt="A chart popped out into its own window">
+</picture></td>
+    <td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/spreadsheet-dark.png">
+  <img src="docs/images/spreadsheet-light.png" alt="An Excel workbook with its formats and formulas">
+</picture></td>
+  </tr>
+  <tr>
+    <td align="center">Charts in their own window</td>
+    <td align="center">Excel workbooks, no Excel needed</td>
+  </tr>
+  <tr>
+    <td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/database-viewer-dark.png">
+  <img src="docs/images/database-viewer-light.png" alt="A SQLite database with a SQL query and its results">
+</picture></td>
+    <td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/new-project-dark.png">
+  <img src="docs/images/new-project-light.png" alt="The dialog for a new marimo project">
+</picture></td>
+  </tr>
+  <tr>
+    <td align="center">SQLite and DuckDB, with SQL</td>
+    <td align="center">A new project in one click</td>
+  </tr>
+</table>
+
+## Install
+
+Download the disk image from [Releases](https://github.com/kentjordan/wolab/releases) and
+drag wolab to Applications.
+
+- A Mac with Apple silicon and macOS 13.3 or later. Nothing else has to be installed:
   [uv](https://docs.astral.sh/uv/) is in the app, and a setup window comes before the first
   start. It downloads Claude Code, Jupyter, the packages for data previews and the Python
   version you pick, about 300 MB. Later it is in the menu, under *wolab → Setup…*
 - New projects get a `.venv` with marimo or `ipykernel` and a Python version of your choice.
   For other projects, wolab offers to create one, or uses the marimo on `PATH` or `uvx marimo`.
-- An Anthropic account for Claude Code. Sign in from the Claude panel; a sign-in
+- A Claude account for Claude Code. Sign in from the Claude panel; a sign-in
   made with `claude` in a terminal counts too, and signing out signs out both.
   wolab only runs Claude Code's own `claude auth` commands and never sees the
   credentials. The agent runs on the **Claude Code Python SDK** (`claude-agent-sdk`).
