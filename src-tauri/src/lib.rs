@@ -236,6 +236,7 @@ pub fn run() {
             attachments::dropped_paths,
             save_as::save_as,
             recent::project_summary,
+            menu::project_menu,
             window::fit_window,
             pty::pty_spawn,
             pty::pty_write,

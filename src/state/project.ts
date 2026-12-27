@@ -62,6 +62,12 @@ export function removeRecent(root: string) {
   projectStore.set({ recent });
 }
 
+export function clearRecent() {
+  storage.set("an.recentProjects", []);
+  storage.set("an.recentUsedAt", {});
+  projectStore.set({ recent: [], usedAt: {} });
+}
+
 const inflight = new Map<string, Promise<void>>();
 
 export async function refreshDir(dir: string): Promise<void> {

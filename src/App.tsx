@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { ipc, type ProjectMenuAction } from "./lib/ipc";
 import { useStore } from "./lib/store";
 import { fitWindow } from "./lib/windowSize";
 import { closeTab, editorStore, saveAll, saveFile, setActive } from "./state/editor";
-import { projectStore, setInlineEdit } from "./state/project";
+import { clearRecent, projectStore, setInlineEdit } from "./state/project";
 import { setDashboard, setPanel, togglePanel, uiStore } from "./state/ui";
 import { checkSetup } from "./state/setup";
-import { hasLastProject, pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
+import { closeProject, hasLastProject, openProject, pickAndOpenProject, quitApp, restoreLastProject } from "./state/workspace";
 import { authStore } from "./state/auth";
 import { closeAllViz } from "./state/viz";
 import { busyConversations, closeSignIn, loadClaudeInfo } from "./state/claude";
@@ -19,7 +21,7 @@ import { focusComposer } from "./components/claude/focus";
 import { NewProjectDialog } from "./components/NewProject";
 import { Start } from "./components/Start";
 import { jupyterHasPendingSaves } from "./state/jupyter";
-import { closeNewProject, newProjectStore } from "./state/newProject";
+import { closeNewProject, newProjectStore, openNewProject } from "./state/newProject";
 import { DiffView } from "./components/editor/DiffView";
 import { Workbench } from "./components/Layout";
 import { VizDock, VizWindows } from "./components/viz/VizWindows";
@@ -47,6 +49,7 @@ export default function App() {
 
   useSetup();
   useGlobalShortcuts();
+  useProjectMenu();
   useQuitGuard();
   useDropGuard();
 
@@ -110,6 +113,10 @@ function closeDialogs() {
 
 const MAC = navigator.platform.startsWith("Mac");
 
+/** While one is open, the shortcuts and the menu at the top of the screen do nothing. */
+const modalOpen = () =>
+  Boolean(uiStore.get().dialog || uiStore.get().connectJupyter || authStore.get().dialog || newProjectStore.get().template);
+
 function useGlobalShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,7 +127,7 @@ function useGlobalShortcuts() {
         e.preventDefault();
         e.stopPropagation();
       };
-      if (uiStore.get().dialog || uiStore.get().connectJupyter || authStore.get().dialog || newProjectStore.get().template) return;
+      if (modalOpen()) return;
 
       if (mod && e.altKey) {
         // With Option, `key` is a special character.
@@ -167,6 +174,44 @@ function useGlobalShortcuts() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+
+/** The Project menu at the top of the screen: it follows the recent projects and whether one
+ *  is open, and what is chosen in it happens here. */
+function useProjectMenu() {
+  useEffect(() => {
+    let sent: [string[], boolean] | null = null;
+    const update = () => {
+      const { recent, root } = projectStore.get();
+      if (sent && sent[0] === recent && sent[1] === (root !== null)) return;
+      sent = [recent, root !== null];
+      void ipc.projectMenu(recent, root !== null).catch(() => undefined);
+    };
+    update();
+    const unsubscribe = projectStore.subscribe(update);
+    const unlisten = listen<ProjectMenuAction>("project-menu", ({ payload }) => {
+      if (modalOpen()) return;
+      const { root } = projectStore.get();
+      switch (payload.action) {
+        case "new":
+          return openNewProject(payload.template);
+        case "open":
+          return void pickAndOpenProject();
+        case "openRecent":
+          return void openProject(payload.path);
+        case "clearRecent":
+          return clearRecent();
+        case "reveal":
+          return void (root && revealItemInDir(root));
+        case "close":
+          return void (root && closeProject());
+      }
+    });
+    return () => {
+      unsubscribe();
+      void unlisten.then((f) => f());
+    };
   }, []);
 }
 

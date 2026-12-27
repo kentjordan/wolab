@@ -154,6 +154,15 @@ export interface TemplateTools {
   defaultParent: string | null;
 }
 
+/** What was chosen in the Project menu at the top of the screen. */
+export type ProjectMenuAction =
+  | { action: "new"; template: ProjectTemplate }
+  | { action: "open" }
+  | { action: "openRecent"; path: string }
+  | { action: "clearRecent" }
+  | { action: "reveal" }
+  | { action: "close" };
+
 export type JupyterHostEvent =
   | { type: "line"; line: string }
   | { type: "stderr"; line: string }
@@ -163,6 +172,8 @@ export const ipc = {
   openProject: (path: string) => invoke<ProjectInfo>("open_project", { path }),
   closeProject: () => invoke<void>("close_project"),
   projectSummary: (path: string) => invoke<ProjectSummary>("project_summary", { path }),
+  /** What the Project menu offers: the projects that were open lately, and whether one is open. */
+  projectMenu: (recent: string[], open: boolean) => invoke<void>("project_menu", { recent, open }),
   /** Make the window large for a project or small for the start screen. `size`: as the user left it. */
   fitWindow: (project: boolean, size: [number, number] | null) => invoke<void>("fit_window", { project, size }),
   jupyterStart: (onEvent: Channel<JupyterHostEvent>) => invoke<string>("jupyter_start", { onEvent }),
