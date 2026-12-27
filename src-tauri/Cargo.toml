@@ -1,6 +1,6 @@
 [package]
 name = "wolab"
-version = "0.3.1"
+version = "0.3.2"
 description = "A Python IDE with marimo and Jupyter notebooks, a terminal and Claude Code"
 edition = "2024"
 
